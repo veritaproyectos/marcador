@@ -67,7 +67,18 @@ body.swap .board{grid-template-areas:"away home" "clock clock"}
 .away .btn-goal{background:var(--red);color:#fff;font-size:20px;flex:2}
 .away .btn-minus,.away .btn-small{background:var(--red-soft);color:var(--red-dark)}
 .btn-small{font-size:14px!important;padding:10px 4px!important}
-.team [data-act=save]{background:#5F6368!important;color:#fff!important}
+.team{position:relative}
+.fab{position:absolute;right:16px;bottom:var(--fab-b,118px);width:58px;height:58px;border-radius:50%;z-index:3;
+  background:#5F6368;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;
+  box-shadow:0 6px 16px rgba(0,0,0,.30),0 2px 4px rgba(0,0,0,.18)}
+.fab:active{transform:translateY(2px);box-shadow:0 3px 8px rgba(0,0,0,.3)}
+.fab .ic{font-size:21px;line-height:1}
+.fab .lb{font-size:9.5px;font-weight:800;letter-spacing:.02em;margin-top:1px}
+.fab .cnt{position:absolute;top:-5px;right:-5px;margin:0;min-width:22px;height:22px;padding:0 5px;border-radius:11px;
+  background:var(--red);color:#fff;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 0 2px #fff;opacity:1}
+.fab .cnt:empty{display:none}
+body.swap .fab{right:auto;left:16px}
 .cnt{margin-left:5px;font-variant-numeric:tabular-nums;opacity:.85}
 .cnt:empty{display:none}
 .dots{display:inline-flex;gap:3px;margin-left:4px;vertical-align:middle}
@@ -541,9 +552,10 @@ function teamHTML(side){
     <div class="tname" data-name></div></div>
     <div class="score num" data-score>0</div>
     <div class="excls" data-excls></div>
-    <div class="row"><button class="btn-small" data-act="tm">✋ TM<span class="dots" data-dots></span></button><button class="btn-small" data-act="excl">⏱️ 2'</button>${side === 'away' ? '<button class="btn-small" data-act="save">🧤 Parada<span class="cnt" data-saves></span></button>' : ''}</div>
+    <div class="row"><button class="btn-small" data-act="tm">✋ TM<span class="dots" data-dots></span></button><button class="btn-small" data-act="excl">⏱️ 2'</button></div>
     <div class="row"><button class="btn-minus" data-act="minus">↩️ −1</button><button class="btn-goal" data-act="goal">🤾 + GOL</button></div></div>
-    <div class="half num" data-half><span class="dg">00</span><span class="cl">:</span></div>`;
+    <div class="half num" data-half><span class="dg">00</span><span class="cl">:</span></div>
+    ${side === 'away' ? '<button class="fab" data-act="save" aria-label="Parada"><span class="ic">🧤</span><span class="lb">Parada</span><span class="cnt" data-saves></span></button>' : ''}`;
 }
 ['home','away'].forEach(side => {
   const el = document.getElementById(side); el.innerHTML = teamHTML(side);
@@ -661,12 +673,14 @@ function summaryText(m){
   const mom = manOfMatch(m), sv = savesOf(m), sc = scorersOf(m.events);
   if (mom){
     const bits = []; if (mom.g) bits.push(`${mom.g} gol${mom.g === 1 ? '' : 'es'}`);
-    if (mom.s) bits.push(`${mom.s} parada${mom.s === 1 ? '' : 's'}` + (mom.p.gk && m.events.some(e => e.type === 'save') ? ` (${savesOf({ ...m, events:m.events.filter(e => e.type !== 'save' || (e.player && e.player.n === mom.p.n)) }).pct} %)` : ''));
+    if (mom.s) bits.push(`${mom.s} parada${mom.s === 1 ? '' : 's'}` + (mom.p.gk && savesOf(m).per.length === 1 ? ` (${savesOf({ ...m, events:m.events.filter(e => e.type !== 'save' || (e.player && e.player.n === mom.p.n)) }).pct} %)` : ''));
     t += `\n🏅 Hombre del partido: ${playerLbl(mom.p)}, ${bits.join(' y ')}`;
   }
   if (sv.n){
-    t += `\n🧤 Paradas: ${sv.n} (${sv.pct} %)`;
-    if (sv.per.length > 1) t += ' · ' + sv.per.map(x => `${playerLbl(x.p)} ${x.s}`).join(', ');
+    t += `\n🧤 Paradas: ${sv.n} (${sv.pct} % de los tiros a puerta)`;
+    sv.per.forEach(x => t += `\n\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0• ${playerLbl(x.p)}: ${x.s} parada${x.s === 1 ? '' : 's'}`);
+    const sinNombre = sv.n - sv.per.reduce((a, x) => a + x.s, 0);
+    if (sv.per.length && sinNombre > 0) t += `\n\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0• Sin apuntar portero: ${sinNombre}`;
   }
   if (sc.length) t += `\n🤾 Goleadores: ` + sc.map(x => `${playerLbl(x.p)} ${x.g}`).join(', ');
   return t.trim();
@@ -706,7 +720,7 @@ function renderTeam(side){
   el.querySelector('[data-name]').textContent = name + (side === 'away' ? ' ✎' : '');
   crest(el.querySelector('[data-crest]'), side === 'home' ? S.logo : rival()?.logo, name, side === 'home' ? ESCUDO : null);
   el.querySelector('[data-score]').textContent = t.score;
-  const sv = el.querySelector('[data-saves]'); if (sv){ const n = G.events.filter(e => e.type === 'save').length; sv.textContent = n ? '· ' + n : ''; }
+  const sv = el.querySelector('[data-saves]'); if (sv){ const n = G.events.filter(e => e.type === 'save').length; sv.textContent = n ? String(n) : ''; }
   el.querySelector('[data-dots]').innerHTML = [0,1,2].map(i => `<i class="${i < t.tm.length ? 'used' : ''}"></i>`).join('');
 }
 function resultHTML(){
@@ -766,7 +780,12 @@ function renderLogInto(ul){
     ul.appendChild(li);
   });
 }
-function renderAll(){ document.body.classList.toggle('swap', S.side === 'right'); document.body.classList.toggle('ended', !!G.ended); renderTeam('home'); renderTeam('away'); renderClock(); renderExcl(); renderTimeout(); renderLog(); }
+function placeFab(){ const f = document.querySelector('.fab'); if (!f) return;
+  const card = document.getElementById('away'), rows = card.querySelectorAll('.row'), first = rows[0];
+  if (!first) return; const cb = card.getBoundingClientRect(), rb = first.getBoundingClientRect();
+  f.style.setProperty('--fab-b', Math.round(cb.bottom - rb.top + 14) + 'px'); }
+addEventListener('resize', () => requestAnimationFrame(placeFab));
+function renderAll(){ requestAnimationFrame(placeFab); document.body.classList.toggle('swap', S.side === 'right'); document.body.classList.toggle('ended', !!G.ended); renderTeam('home'); renderTeam('away'); renderClock(); renderExcl(); renderTimeout(); renderLog(); }
 
 /* ============ Bucle ============ */
 setInterval(() => {
