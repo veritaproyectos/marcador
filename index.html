@@ -235,6 +235,9 @@ label.f textarea{min-height:120px;resize:vertical}
   </div>
   <div class="period" id="periodLbl">1ª parte</div>
   <div class="tr">
+  <button class="iconbtn hidden" id="btnFull" aria-label="Pantalla completa" style="margin-right:8px">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+  </button>
   <button class="iconbtn" id="btnSet" aria-label="Ajustes">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
   </button>
@@ -261,8 +264,14 @@ label.f textarea{min-height:120px;resize:vertical}
 
 <!-- Ajustes -->
 <dialog id="dlgSet">
-  <div class="dlg-h"><span>Ajustes</span><button data-close>Cerrar</button></div>
+  <div class="dlg-h"><span>Ajustes</span><button data-close autofocus>Cerrar</button></div>
   <div class="dlg-b">
+    <label class="f">Posición de las tarjetas</label>
+    <div class="seg" id="fSide">
+      <button type="button" data-side="left"><i class="sw r"></i><i class="sw w"></i><span>Rojo a la izquierda</span></button>
+      <button type="button" data-side="right"><i class="sw w"></i><i class="sw r"></i><span>Rojo a la derecha</span></button>
+    </div>
+    <div class="sep"></div>
     <label class="f">Nuestro equipo<input id="fHome" maxlength="30" placeholder="Nombre del club"></label>
     <div class="logo-edit">
       <div class="crest" id="fLogoPrev"></div>
@@ -270,12 +279,6 @@ label.f textarea{min-height:120px;resize:vertical}
         <span class="btn ghost file">Cambiar logo<input type="file" accept="image/*" id="fLogo"></span>
         <button class="btn ghost" id="fLogoDel">Quitar</button>
       </div>
-    </div>
-    <div class="sep"></div>
-    <label class="f">Posición de las tarjetas</label>
-    <div class="seg" id="fSide">
-      <button type="button" data-side="left"><i class="sw r"></i><i class="sw w"></i><span>Rojo a la izquierda</span></button>
-      <button type="button" data-side="right"><i class="sw w"></i><i class="sw r"></i><span>Rojo a la derecha</span></button>
     </div>
     <div class="sep"></div>
     <label class="f">Minutos por parte<input id="fMin" type="number" inputmode="numeric" min="1" max="60"></label>
@@ -302,7 +305,7 @@ label.f textarea{min-height:120px;resize:vertical}
 
 <!-- Rivales -->
 <dialog id="dlgRiv">
-  <div class="dlg-h"><span>Elige el rival</span><button data-close>Cerrar</button></div>
+  <div class="dlg-h"><span>Elige el rival</span><button data-close autofocus>Cerrar</button></div>
   <div class="dlg-b">
     <div class="rlist" id="rList"></div>
     <button class="btn red" id="rAdd">+ Nuevo rival</button>
@@ -310,7 +313,7 @@ label.f textarea{min-height:120px;resize:vertical}
 </dialog>
 
 <dialog id="dlgRivEdit">
-  <div class="dlg-h"><span id="reTitle">Nuevo rival</span><button data-close>Cerrar</button></div>
+  <div class="dlg-h"><span id="reTitle">Nuevo rival</span><button data-close autofocus>Cerrar</button></div>
   <div class="dlg-b">
     <label class="f">Nombre<input id="reName" maxlength="30" placeholder="Nombre del equipo rival"></label>
     <div class="logo-edit">
@@ -328,7 +331,7 @@ label.f textarea{min-height:120px;resize:vertical}
 
 <!-- Elegir jugador -->
 <dialog id="dlgPick">
-  <div class="dlg-h"><span id="pTitle">¿Quién?</span><button data-close>Cancelar</button></div>
+  <div class="dlg-h"><span id="pTitle">¿Quién?</span><button data-close autofocus>Cancelar</button></div>
   <div class="dlg-b">
     <div class="grid" id="pGrid"></div>
     <button class="btn ghost" id="pNone">Sin apuntar jugador</button>
@@ -337,19 +340,19 @@ label.f textarea{min-height:120px;resize:vertical}
 
 <!-- Jugadas (en horizontal) -->
 <dialog id="dlgLog">
-  <div class="dlg-h"><span>Jugadas</span><button data-close>Cerrar</button></div>
+  <div class="dlg-h"><span>Jugadas</span><button data-close autofocus>Cerrar</button></div>
   <div class="dlg-b log" style="margin:0;border:0"><ul id="log2"></ul></div>
 </dialog>
 
 <!-- Historial -->
 <dialog id="dlgHist">
-  <div class="dlg-h"><span>Partidos</span><button data-close>Cerrar</button></div>
+  <div class="dlg-h"><span>Partidos</span><button data-close autofocus>Cerrar</button></div>
   <div class="dlg-b" id="hList"></div>
 </dialog>
 
 <!-- Resumen final -->
 <dialog id="dlgSum">
-  <div class="dlg-h"><span>Final del partido</span><button data-close>Cerrar</button></div>
+  <div class="dlg-h"><span>Final del partido</span><button data-close autofocus>Cerrar</button></div>
   <div class="dlg-b" id="sumBody"></div>
 </dialog>
 
@@ -703,7 +706,7 @@ function openSettings(){
   $('#fScorers').checked = S.scorers; $('#fSound').checked = S.sound; $('#fVib').checked = S.vibrate;
   tmpSide = S.side; markSide();
   $('#fRoster').value = S.roster.map(p => `${p.n} ${p.name}`.trim()).join('\n');
-  $('#dlgSet').showModal();
+  $('#dlgSet').showModal(); $('#dlgSet').scrollTop = 0;
 }
 $('#fLogo').onchange = async e => { const f = e.target.files[0]; if (!f) return;
   try{ tmpLogo = await readLogo(f); crest($('#fLogoPrev'), tmpLogo, $('#fHome').value); }catch(err){ toast('No se pudo leer la imagen'); } e.target.value = ''; };
@@ -721,7 +724,8 @@ $('#fSave').onclick = () => {
 };
 let tmpSide = 'left';
 function markSide(){ document.querySelectorAll('#fSide button').forEach(b => b.classList.toggle('on', b.dataset.side === tmpSide)); }
-$('#fSide').onclick = e => { const b = e.target.closest('[data-side]'); if (b){ tmpSide = b.dataset.side; markSide(); } };
+$('#fSide').onclick = e => { const b = e.target.closest('[data-side]'); if (!b) return;
+  tmpSide = S.side = b.dataset.side; markSide(); saveS(); renderAll(); vib(30); };
 $('#fNew').onclick = () => { $('#dlgSet').close(); askNewGame(); };
 $('#fFinish').onclick = () => { $('#dlgSet').close(); finishGame(); };
 $('#btnSet').onclick = openSettings;
@@ -792,8 +796,22 @@ function openHistory(){
 }
 $('#btnHist').onclick = openHistory;
 $('#btnLog').onclick = () => { renderLogInto($('#log2')); $('#dlgLog').showModal(); };
-// En la app instalada (Android) intenta fijar el horizontal
-document.addEventListener('pointerdown', () => { try{ screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); }catch(e){} }, { once:true });
+/* ============ Pantalla completa ============ */
+const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement) ||
+  matchMedia('(display-mode: fullscreen)').matches;
+const canFull = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+function lockLandscape(){ try{ screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); }catch(e){} }
+async function goFull(){
+  const el = document.documentElement;
+  try{ await (el.requestFullscreen ? el.requestFullscreen({ navigationUI:'hide' }) : el.webkitRequestFullscreen()); }catch(e){}
+  lockLandscape(); updFull();
+}
+function updFull(){ $('#btnFull').classList.toggle('hidden', !canFull || isFull()); }
+$('#btnFull').onclick = goFull;
+document.addEventListener('fullscreenchange', updFull); document.addEventListener('webkitfullscreenchange', updFull);
+updFull();
+// Si se abre desde el icono y aún se ve la barra, el primer toque pasa a pantalla completa
+document.addEventListener('pointerdown', () => { if (canFull && !isFull() && matchMedia('(display-mode: standalone)').matches) goFull(); else lockLandscape(); }, { once:true });
 
 /* ============ Arranque ============ */
 let firstRunPending = firstRun;
