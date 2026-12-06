@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Marcador Balonmano</title>
+<meta name="theme-color" content="#C8102E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Marcador">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+:root{
+  --red:#C8102E; --red-dark:#9E0B22; --red-soft:#FBE7EA;
+  --white:#FFFFFF; --ink:#1B1B1F; --muted:#6B6B73; --line:#E7E3E4; --bg:#F6F3F3;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  touch-action:manipulation;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+button{font:inherit;border:0;cursor:pointer;touch-action:manipulation}
+input,textarea,select{font:inherit;-webkit-user-select:text;user-select:text}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+
+/* Barra superior */
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  background:var(--red);color:#fff;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px}
+.top .period{font-weight:800;letter-spacing:.12em;font-size:15px;text-transform:uppercase}
+.iconbtn{background:rgba(255,255,255,.16);color:#fff;width:42px;height:42px;border-radius:12px;
+  display:grid;place-items:center}
+.iconbtn svg{width:22px;height:22px}
+.top .tl{display:flex;gap:8px;flex:1}
+.top .tr{display:flex;flex:1;justify-content:flex-end}
+
+/* Tablero */
+.board{display:grid;gap:10px;padding:10px;
+  grid-template-columns:1fr 1fr;grid-template-areas:"home away" "clock clock"}
+.team{border-radius:18px;padding:12px 10px;min-width:0}
+.tc{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;height:100%}
+.half,#colon{display:none}
+.hd{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:100%;min-width:0}
+.away .tname,.away .score{color:var(--red)}
+body.swap .board{grid-template-areas:"away home" "clock clock"}
+.team.home{grid-area:home;background:var(--red);color:#fff;border:3px solid var(--red)}
+.team.away{grid-area:away;background:var(--white);color:var(--ink);border:3px solid var(--red)}
+.crest{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;overflow:hidden;flex:none;
+  background:#fff;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.away .crest{border-color:var(--red)}
+.crest img{width:100%;height:100%;object-fit:contain}
+.crest .ini{font-weight:900;color:var(--red);font-size:22px}
+.tname{font-weight:800;font-size:16px;text-align:center;line-height:1.15;max-width:100%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 6px;border-radius:8px}
+.away .tname{border:1.5px dashed var(--line)}
+.score{font-weight:900;line-height:1;font-size:clamp(72px,24vw,170px);letter-spacing:-.03em}
+.row{display:flex;gap:6px;width:100%}
+.row button{flex:1;border-radius:12px;padding:12px 4px;font-weight:800;font-size:16px}
+.home .btn-goal{background:#fff;color:var(--red);font-size:20px;flex:2}
+.home .btn-minus,.home .btn-small{background:rgba(255,255,255,.18);color:#fff}
+.away .btn-goal{background:var(--red);color:#fff;font-size:20px;flex:2}
+.away .btn-minus,.away .btn-small{background:var(--red-soft);color:var(--red-dark)}
+.btn-small{font-size:14px!important;padding:10px 4px!important}
+.dots{display:inline-flex;gap:3px;margin-left:4px;vertical-align:middle}
+.dots i{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.9}
+.dots i.used{opacity:.25}
+.excls{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;min-height:30px;width:100%}
+.chip{border-radius:999px;padding:5px 10px;font-weight:800;font-size:14px;display:inline-flex;gap:6px;align-items:center}
+.home .chip{background:#fff;color:var(--red)}
+.away .chip{background:var(--red);color:#fff}
+.chip.warn{animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.35}}
+
+/* Reloj */
+.clock{grid-area:clock;background:transparent;color:var(--ink);padding:12px 4px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+.time{font-weight:900;font-size:clamp(64px,22vw,150px);line-height:1;letter-spacing:-.02em}
+.time.stopped{color:var(--red)}
+.clock .main{width:100%;border-radius:14px;padding:16px;font-size:22px;font-weight:900;letter-spacing:.04em;
+  background:var(--red);color:#fff}
+.clock .main.pause{background:var(--ink);color:#fff}
+.hidden{display:none!important}
+
+/* Registro */
+.log{margin:0 10px calc(env(safe-area-inset-bottom) + 14px);background:#fff;border-radius:18px;padding:10px 12px;border:1px solid var(--line)}
+.log h3{margin:2px 0 8px;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.log ul{list-style:none;margin:0;padding:0;max-height:34vh;overflow:auto}
+.log li{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:15px}
+.log li:first-child{border-top:0}
+.log .lt{color:var(--muted);min-width:64px;font-size:13px}
+.log .tag{width:10px;height:10px;border-radius:50%;flex:none}
+.log .tag.h{background:var(--red)} .log .tag.a{background:#fff;border:2px solid var(--red)}
+.log .sc{margin-left:auto;font-weight:800}
+.log .empty{color:var(--muted);font-size:14px;padding:6px 0}
+
+/* Horizontal: marcador a lo ancho */
+/* Formato principal: horizontal */
+.only-land{display:none!important}
+.rotate{display:flex;align-items:center;justify-content:center;gap:8px;margin:10px 10px 0;padding:10px 12px;border-radius:14px;
+  background:var(--red-soft);color:var(--red-dark);font-weight:700;font-size:14px;text-align:center}
+@media (orientation:landscape){
+  .only-land{display:grid!important}
+  .rotate{display:none}
+  .top{padding:calc(env(safe-area-inset-top) + 4px) max(12px, env(safe-area-inset-right)) 4px max(12px, env(safe-area-inset-left))}
+  .iconbtn{width:36px;height:36px;border-radius:10px}
+  .board{--clk:min(10vw,21vh);position:relative;grid-template-columns:1fr 1fr;grid-template-areas:"home away";
+    height:calc(100vh - 44px - env(safe-area-inset-top));
+    padding:8px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));gap:0}
+  .log{display:none}
+  .board{--hdr:calc(var(--clk) * 1.1)}
+  .team{display:block;position:relative;padding:8px;overflow:hidden}
+  .team.home{border-radius:22px 0 0 22px;border-right:0}
+  .team.away{border-radius:0 22px 22px 0;border-left:0}
+  .tc{justify-content:flex-start;gap:4px}
+  .hd{height:var(--hdr);flex:none;justify-content:center;gap:4px;max-width:calc(100% - var(--clk) * 3)}
+  .tc .score{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+  .score{font-size:clamp(80px,31vh,300px);letter-spacing:-.04em}
+  /* reloj partido entre las dos tarjetas */
+  .half{display:flex;align-items:center;position:absolute;top:5px;height:var(--hdr);font-weight:900;line-height:1;letter-spacing:-.02em;
+    font-size:var(--clk)}
+  .home .half{color:#fff;right:0;padding-right:calc(var(--clk) * .2)}
+  .away .half{color:var(--red);left:0;top:5px;padding-left:calc(var(--clk) * .2)}
+  #colon{display:block;position:absolute;left:50%;top:calc(16px + var(--hdr) / 2);transform:translate(-50%,-52%);
+    font-size:var(--clk);font-weight:900;line-height:1;z-index:2;pointer-events:none;
+    background:linear-gradient(90deg,#fff 50%,var(--red) 50%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  body.swap .board{grid-template-areas:"away home"}
+  body.swap .team.home{border-radius:0 22px 22px 0;border-right:3px solid var(--red);border-left:0}
+  body.swap .team.away{border-radius:22px 0 0 22px;border-left:3px solid var(--red);border-right:0}
+  body.swap .home .half{right:auto;left:0;padding-right:0;padding-left:calc(var(--clk) * .2)}
+  body.swap .away .half{left:auto;right:0;padding-left:0;padding-right:calc(var(--clk) * .2)}
+  body.swap #colon{background:linear-gradient(90deg,var(--red) 50%,#fff 50%);-webkit-background-clip:text;background-clip:text}
+  #colon.blink{animation:blink 1s steps(2) infinite}
+  .time{display:none}
+  .clock{position:absolute;left:50%;top:calc(20px + var(--hdr));transform:translateX(-50%);width:min(260px,max(20vw,calc(var(--clk) * 2.3)));z-index:3;
+    background:transparent;padding:0;gap:0}
+  .clock .main{background:var(--ink);color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25);padding:10px 8px;font-size:clamp(15px,2.4vw,20px);white-space:nowrap}
+  .clock .main.pause{background:#fff;color:var(--ink);box-shadow:0 0 0 3px var(--ink),0 4px 14px rgba(0,0,0,.25)}
+  .crest{width:min(56px,calc(var(--hdr) * .62));height:min(56px,calc(var(--hdr) * .62));border-width:2px}
+  .crest .ini{font-size:15px}
+  .tname{font-size:14px}
+  .row button{padding:8px 4px}
+  .btn-small{padding:6px 4px!important}
+  .excls{min-height:24px}
+  .chip{padding:3px 8px;font-size:13px}
+}
+@media (orientation:landscape) and (min-height:621px){
+  .tc{gap:2vh}
+  .crest{width:64px;height:64px;border-width:3px} .crest .ini{font-size:22px}
+  .tname{font-size:18px} .row button{padding:14px 4px}
+}
+
+/* Diálogos */
+dialog{border:0;border-radius:20px;padding:0;width:min(560px,94vw);max-height:90vh;color:var(--ink)}
+dialog::backdrop{background:rgba(20,10,12,.55)}
+.dlg-h{background:var(--red);color:#fff;padding:14px 16px;font-weight:800;font-size:18px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:1}
+.dlg-h button{background:rgba(255,255,255,.2);color:#fff;border-radius:10px;padding:6px 12px;font-weight:700}
+.dlg-b{padding:14px 16px 18px;display:flex;flex-direction:column;gap:14px}
+label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+label.f input,label.f textarea,label.f select{border:1.5px solid var(--line);border-radius:12px;padding:12px;font-size:17px;color:var(--ink);background:#fff;text-transform:none;letter-spacing:0;font-weight:500}
+label.f textarea{min-height:120px;resize:vertical}
+.hint{font-size:13px;color:var(--muted);margin:-6px 0 0;text-transform:none;letter-spacing:0;font-weight:400}
+.check{display:flex;align-items:center;gap:10px;font-size:16px}
+.check input{width:22px;height:22px;accent-color:var(--red)}
+.logo-edit{display:flex;align-items:center;gap:12px}
+.logo-edit .crest{width:72px;height:72px;border-color:var(--red)}
+.btn{border-radius:12px;padding:12px 16px;font-weight:800;font-size:16px}
+.btn.red{background:var(--red);color:#fff}
+.btn.ghost{background:var(--red-soft);color:var(--red-dark)}
+.btn.dark{background:var(--ink);color:#fff}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btns .btn{flex:1}
+.sep{height:1px;background:var(--line);margin:2px 0}
+.file{position:relative;overflow:hidden}
+.file input{position:absolute;inset:0;opacity:0}
+
+/* Posición de tarjetas */
+.seg{display:flex;gap:8px;margin-top:-6px}
+.seg button{flex:1;display:flex;align-items:center;justify-content:center;gap:0;flex-wrap:wrap;border:2px solid var(--line);
+  background:#fff;border-radius:14px;padding:10px 6px;color:var(--ink);font-weight:700;font-size:14px}
+.seg button span{width:100%;margin-top:6px}
+.seg button.on{border-color:var(--red);background:var(--red-soft);color:var(--red-dark)}
+.seg .sw{width:30px;height:20px;display:inline-block}
+.seg .sw.r{background:var(--red)} .seg .sw.w{background:#fff;border:2px solid var(--red)}
+.seg .sw:first-of-type{border-radius:6px 0 0 6px} .seg .sw:nth-of-type(2){border-radius:0 6px 6px 0}
+
+/* Selector de jugador */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}
+.grid button{background:var(--red-soft);color:var(--red-dark);border-radius:14px;padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.grid b{font-size:24px} .grid span{font-size:12px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Rivales */
+.rlist{display:flex;flex-direction:column;gap:8px}
+.ritem{display:flex;align-items:center;gap:12px;border:1.5px solid var(--line);border-radius:14px;padding:8px 10px;background:#fff}
+.ritem.sel{border-color:var(--red);background:var(--red-soft)}
+.ritem .crest{width:46px;height:46px;border-color:var(--red)}
+.ritem .rn{flex:1;font-weight:800;font-size:17px;text-align:left;background:none;color:var(--ink);padding:8px 0}
+.ritem .ed{background:none;color:var(--muted);padding:8px;font-size:14px;font-weight:700}
+
+/* Historial */
+.hitem{border:1.5px solid var(--line);border-radius:14px;padding:10px 12px}
+.hitem .hd{font-size:13px;color:var(--muted)}
+.hitem .hr{display:flex;align-items:center;gap:8px;font-weight:800;font-size:18px;margin:4px 0}
+.hitem .hr .s{margin-left:auto;font-size:22px}
+.hitem .det{font-size:14px;color:var(--ink);white-space:pre-line;margin:6px 0}
+.hitem .btns .btn{padding:8px 10px;font-size:14px}
+
+/* Tiempo muerto */
+.tmov{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center}
+.tmov.h{background:var(--red);color:#fff}
+.tmov.a{background:#fff;color:var(--red);box-shadow:inset 0 0 0 10px var(--red)}
+.tmov .t1{font-size:22px;font-weight:900;letter-spacing:.14em}
+.tmov .t2{font-size:20px;font-weight:700}
+.tmov .tt{font-size:clamp(110px,40vw,260px);font-weight:900;line-height:1}
+.tmov .btns{width:min(420px,100%);flex-direction:column}
+.tmov.h .btn.main{background:#fff;color:var(--red)}
+.tmov.a .btn.main{background:var(--red);color:#fff}
+.tmov .btn.sub{background:transparent;color:inherit;opacity:.8;text-decoration:underline}
+
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);transform:translateX(-50%) translateY(140%);
+  background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;font-weight:700;z-index:60;transition:transform .25s;max-width:92vw;text-align:center}
+.toast.on{transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="tl">
+  <button class="iconbtn" id="btnHist" aria-label="Historial">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+  </button>
+  <button class="iconbtn only-land" id="btnLog" aria-label="Jugadas">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+  </button>
+  </div>
+  <div class="period" id="periodLbl">1ª parte</div>
+  <div class="tr">
+  <button class="iconbtn" id="btnSet" aria-label="Ajustes">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
+  </button>
+  </div>
+</header>
+
+<div class="rotate">↻ Gira el móvil: el marcador está pensado para verse en horizontal</div>
+<main class="board">
+  <div id="colon" class="num">:</div>
+  <section class="team home" id="home"></section>
+  <section class="clock">
+    <div class="time num" id="time">00:00</div>
+    <button class="main" id="btnClock">▶ INICIAR</button>
+    <button class="main hidden" id="btnNext">SIGUIENTE PARTE ▶</button>
+    <button class="main hidden" id="btnEnd">✓ TERMINAR PARTIDO</button>
+  </section>
+  <section class="team away" id="away"></section>
+</main>
+
+<section class="log">
+  <h3>Jugadas</h3>
+  <ul id="log"></ul>
+</section>
+
+<!-- Ajustes -->
+<dialog id="dlgSet">
+  <div class="dlg-h"><span>Ajustes</span><button data-close>Cerrar</button></div>
+  <div class="dlg-b">
+    <label class="f">Nuestro equipo<input id="fHome" maxlength="30" placeholder="Nombre del club"></label>
+    <div class="logo-edit">
+      <div class="crest" id="fLogoPrev"></div>
+      <div class="btns" style="flex:1">
+        <span class="btn ghost file">Cambiar logo<input type="file" accept="image/*" id="fLogo"></span>
+        <button class="btn ghost" id="fLogoDel">Quitar</button>
+      </div>
+    </div>
+    <div class="sep"></div>
+    <label class="f">Posición de las tarjetas</label>
+    <div class="seg" id="fSide">
+      <button type="button" data-side="left"><i class="sw r"></i><i class="sw w"></i><span>Rojo a la izquierda</span></button>
+      <button type="button" data-side="right"><i class="sw w"></i><i class="sw r"></i><span>Rojo a la derecha</span></button>
+    </div>
+    <div class="sep"></div>
+    <label class="f">Minutos por parte<input id="fMin" type="number" inputmode="numeric" min="1" max="60"></label>
+    <label class="f">Número de partes
+      <select id="fPer"><option>1</option><option selected>2</option><option>3</option><option>4</option></select>
+    </label>
+    <div class="sep"></div>
+    <label class="check"><input type="checkbox" id="fScorers"> Apuntar quién marca y quién es excluido (nuestro equipo)</label>
+    <label class="f">Plantilla
+      <textarea id="fRoster" placeholder="7 Iñaki&#10;10 Mario&#10;1 Portero"></textarea>
+    </label>
+    <p class="hint">Una línea por jugador: dorsal y nombre.</p>
+    <div class="sep"></div>
+    <label class="check"><input type="checkbox" id="fSound"> Pitidos (fin de parte, exclusiones, tiempo muerto)</label>
+    <label class="check"><input type="checkbox" id="fVib"> Vibración</label>
+    <div class="btns"><button class="btn red" id="fSave">Guardar</button></div>
+    <div class="sep"></div>
+    <div class="btns">
+      <button class="btn ghost" id="fNew">Nuevo partido</button>
+      <button class="btn dark" id="fFinish">Terminar partido</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Rivales -->
+<dialog id="dlgRiv">
+  <div class="dlg-h"><span>Elige el rival</span><button data-close>Cerrar</button></div>
+  <div class="dlg-b">
+    <div class="rlist" id="rList"></div>
+    <button class="btn red" id="rAdd">+ Nuevo rival</button>
+  </div>
+</dialog>
+
+<dialog id="dlgRivEdit">
+  <div class="dlg-h"><span id="reTitle">Nuevo rival</span><button data-close>Cerrar</button></div>
+  <div class="dlg-b">
+    <label class="f">Nombre<input id="reName" maxlength="30" placeholder="Nombre del equipo rival"></label>
+    <div class="logo-edit">
+      <div class="crest" id="reLogoPrev"></div>
+      <div class="btns" style="flex:1">
+        <span class="btn ghost file">Poner logo<input type="file" accept="image/*" id="reLogo"></span>
+        <button class="btn ghost" id="reLogoDel">Quitar</button>
+      </div>
+    </div>
+    <p class="hint">El logo puede ser una foto o una captura. Se guarda en el móvil.</p>
+    <div class="btns"><button class="btn red" id="reSave">Guardar y elegir</button></div>
+    <button class="btn ghost hidden" id="reDel">Borrar este rival</button>
+  </div>
+</dialog>
+
+<!-- Elegir jugador -->
+<dialog id="dlgPick">
+  <div class="dlg-h"><span id="pTitle">¿Quién?</span><button data-close>Cancelar</button></div>
+  <div class="dlg-b">
+    <div class="grid" id="pGrid"></div>
+    <button class="btn ghost" id="pNone">Sin apuntar jugador</button>
+  </div>
+</dialog>
+
+<!-- Jugadas (en horizontal) -->
+<dialog id="dlgLog">
+  <div class="dlg-h"><span>Jugadas</span><button data-close>Cerrar</button></div>
+  <div class="dlg-b log" style="margin:0;border:0"><ul id="log2"></ul></div>
+</dialog>
+
+<!-- Historial -->
+<dialog id="dlgHist">
+  <div class="dlg-h"><span>Partidos</span><button data-close>Cerrar</button></div>
+  <div class="dlg-b" id="hList"></div>
+</dialog>
+
+<!-- Resumen final -->
+<dialog id="dlgSum">
+  <div class="dlg-h"><span>Final del partido</span><button data-close>Cerrar</button></div>
+  <div class="dlg-b" id="sumBody"></div>
+</dialog>
+
+<div class="tmov hidden" id="tmov">
+  <div class="t1">TIEMPO MUERTO</div>
+  <div class="t2" id="tmTeam"></div>
+  <div class="tt num" id="tmTime">60</div>
+  <div class="btns">
+    <button class="btn main" id="tmResume">▶ Reanudar partido</button>
+    <button class="btn sub" id="tmClose">Cerrar sin reanudar</button>
+    <button class="btn sub" id="tmCancel">Anular (no contar este tiempo muerto)</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ Datos guardados en el móvil ============ */
+const $ = s => document.querySelector(s);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){ toast('No se ha podido guardar (memoria llena)'); } }
+};
+const DEF = { homeName:'BM Sanse', logo:null, periodMin:25, periods:2, scorers:true, roster:[], sound:true, vibrate:true, side:'left' };
+const firstRun = !localStorage.getItem('mb-settings');
+let S = Object.assign({}, DEF, store.get('mb-settings', {}));
+let R = store.get('mb-rivals', []);          // rivales guardados [{id,name,logo}]
+let H = store.get('mb-history', []);         // partidos terminados
+let G = store.get('mb-game', null) || newGame();
+
+function newGame(rival){
+  return { home:{score:0,tm:[],excl:[]}, away:{score:0,tm:[],excl:[]},
+    rivalId: rival ? rival.id : null, awayName: rival ? rival.name : 'Rival',
+    period:1, gameMs:0, runSince:null, timeout:null, events:[], started:Date.now(), ended:false };
+}
+const saveS = () => store.set('mb-settings', S);
+const saveG = () => store.set('mb-game', G);
+const saveR = () => store.set('mb-rivals', R);
+const saveH = () => store.set('mb-history', H);
+
+/* ============ Tiempo ============ */
+const PL = () => S.periodMin * 60000;
+const now = () => G.gameMs + (G.runSince !== null ? Date.now() - G.runSince : 0);
+const running = () => G.runSince !== null;
+const periodDone = () => now() >= G.period * PL();
+const inPeriod = t => Math.max(0, t - (G.period - 1) * PL());
+const pad = n => String(n).padStart(2, '0');
+const fmtUp = ms => { const s = Math.floor(ms/1000); return pad(Math.floor(s/60)) + ':' + pad(s%60); };
+const fmtDown = ms => { const s = Math.max(0, Math.ceil(ms/1000)); return Math.floor(s/60) + ':' + pad(s%60); };
+const EXCL = 120000;
+
+function start(){
+  if (G.ended || periodDone() || G.timeout) return;
+  G.runSince = Date.now(); saveG(); keepAwake(); renderAll();
+}
+function pause(){
+  if (!running()) return;
+  G.gameMs = now(); G.runSince = null; saveG(); renderAll();
+}
+
+/* ============ Sonido, vibración, pantalla encendida ============ */
+let ac = null;
+function audio(){ try{ ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); }catch(e){} return ac; }
+function beep(freq=880, dur=.15, times=1){
+  if (!S.sound) return; const a = audio(); if (!a) return;
+  for (let i=0;i<times;i++){
+    const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + i*(dur+.09);
+    o.type = 'square'; o.frequency.value = freq; g.gain.value = .18;
+    o.connect(g); g.connect(a.destination); o.start(t); o.stop(t+dur);
+  }
+}
+const buzzer = () => { beep(420, 1.1, 1); vib([400,150,400]); };
+function vib(p){ if (S.vibrate && navigator.vibrate) try{ navigator.vibrate(p); }catch(e){} }
+let wake = null;
+async function keepAwake(){
+  try{ if ('wakeLock' in navigator && !wake && document.visibilityState === 'visible'){
+    wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); } }catch(e){}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { keepAwake(); renderAll(); } });
+document.addEventListener('pointerdown', () => { audio(); keepAwake(); });
+
+let toastT;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
+
+/* ============ Escudos ============ */
+const initials = name => (name || '?').trim().split(/\s+/).map(w => w[0]).join('').slice(0,2).toUpperCase();
+const missing = new Set();   // archivos de logo que no existen (para no pedirlos otra vez)
+function crest(el, logo, name, fallbackFile){
+  const src = logo || (fallbackFile && !missing.has(fallbackFile) ? fallbackFile : null);
+  const key = (src ? src.slice(0, 64) + src.length : 'ini:' + initials(name));
+  if (el.dataset.key === key) return;            // ya está pintado
+  el.dataset.key = key; el.innerHTML = '';
+  const ini = () => { el.dataset.key = 'ini:' + initials(name); el.innerHTML = '<span class="ini"></span>'; el.firstChild.textContent = initials(name); };
+  if (!src) return ini();
+  const img = new Image(); img.alt = '';
+  img.onerror = () => { if (src === fallbackFile) missing.add(src); ini(); };
+  img.src = src; el.appendChild(img);
+}
+const rival = () => R.find(r => r.id === G.rivalId) || null;
+
+function readLogo(file){
+  return new Promise((ok, ko) => {
+    const fr = new FileReader();
+    fr.onload = () => { const img = new Image(); img.onload = () => {
+      const max = 256, k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); ok(c.toDataURL('image/png'));
+    }; img.onerror = ko; img.src = fr.result; };
+    fr.onerror = ko; fr.readAsDataURL(file);
+  });
+}
+
+/* ============ Equipos ============ */
+function teamHTML(side){
+  return `<div class="tc"><div class="hd"><div class="crest" data-crest></div>
+    <div class="tname" data-name></div></div>
+    <div class="score num" data-score>0</div>
+    <div class="excls" data-excls></div>
+    <div class="row"><button class="btn-small" data-act="tm">TM<span class="dots" data-dots></span></button><button class="btn-small" data-act="excl">2'</button></div>
+    <div class="row"><button class="btn-minus" data-act="minus">−1</button><button class="btn-goal" data-act="goal">+ GOL</button></div></div>
+    <div class="half num" data-half>00</div>`;
+}
+['home','away'].forEach(side => {
+  const el = document.getElementById(side); el.innerHTML = teamHTML(side);
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]');
+    if (b){ const a = b.dataset.act;
+      if (a === 'goal') goal(side); else if (a === 'minus') minus(side);
+      else if (a === 'tm') timeout(side); else if (a === 'excl') exclusion(side);
+      return; }
+    const chip = e.target.closest('.chip');
+    if (chip){ cancelExcl(side, chip.dataset.id); return; }
+    if (side === 'away' && e.target.closest('[data-name],[data-crest]')) openRivals();
+    if (side === 'home' && e.target.closest('[data-name],[data-crest]')) openSettings();
+  });
+});
+
+function addEvent(ev){ G.events.push(Object.assign({ t: now(), period: G.period, score: `${G.home.score}-${G.away.score}` }, ev)); }
+const teamName = side => side === 'home' ? S.homeName : G.awayName;
+const playerLbl = p => p ? `#${p.n}${p.name ? ' ' + p.name : ''}` : '';
+const useRoster = side => side === 'home' && S.scorers && S.roster.length;
+
+function goal(side){
+  if (G.ended) return toast('El partido ha terminado. Empieza uno nuevo en Ajustes.');
+  const doIt = p => { G[side].score++; addEvent({ type:'goal', side, player:p||null }); vib(60); saveG(); renderAll(); };
+  useRoster(side) ? pickPlayer('Gol de…', doIt) : doIt(null);
+}
+function minus(side){
+  if (G[side].score <= 0) return;
+  for (let i = G.events.length - 1; i >= 0; i--) if (G.events[i].type === 'goal' && G.events[i].side === side){ G.events.splice(i,1); break; }
+  G[side].score--; vib(30); saveG(); renderAll(); toast('Gol quitado');
+}
+function timeout(side){
+  if (G.ended) return;
+  const used = G[side].tm.length, thisHalf = G[side].tm.filter(p => p === G.period).length;
+  if (used >= 3) return toast('Ya ha pedido los 3 tiempos muertos');
+  if (thisHalf >= 2) return toast('Máximo 2 tiempos muertos por parte');
+  pause(); G[side].tm.push(G.period);
+  G.timeout = { side, endsAt: Date.now() + 60000, warned:false, done:false };
+  addEvent({ type:'tm', side }); beep(880,.25,1); vib(200); saveG(); renderAll();
+}
+function endTimeout(resume, cancel){
+  if (!G.timeout) return;
+  if (cancel){ const s = G.timeout.side; G[s].tm.pop();
+    for (let i = G.events.length - 1; i >= 0; i--) if (G.events[i].type === 'tm' && G.events[i].side === s){ G.events.splice(i,1); break; } }
+  G.timeout = null; saveG();
+  if (resume) start(); else renderAll();
+}
+function exclusion(side){
+  if (G.ended) return;
+  const doIt = p => {
+    const id = Date.now().toString(36);
+    G[side].excl.push({ id, start: now(), player: p||null });
+    addEvent({ type:'excl', side, player:p||null, id });
+    if (p){ const n = G.events.filter(e => e.type === 'excl' && e.side === side && e.player && e.player.n === p.n).length;
+      if (n >= 3) toast(`${playerLbl(p)}: 3ª exclusión → descalificación`); }
+    vib(120); saveG(); renderAll();
+  };
+  useRoster(side) ? pickPlayer('Exclusión de 2 minutos', doIt) : doIt(null);
+}
+function cancelExcl(side, id){
+  if (!confirm('¿Quitar esta exclusión?')) return;
+  G[side].excl = G[side].excl.filter(x => x.id !== id);
+  G.events = G.events.filter(e => !(e.type === 'excl' && e.id === id));
+  saveG(); renderAll();
+}
+
+/* ============ Fin de parte / partido ============ */
+function nextPeriod(){
+  if (G.period >= S.periods) return;
+  if (!periodDone() && !confirm('Aún no ha terminado el tiempo. ¿Pasar a la siguiente parte?')) return;
+  pause(); addEvent({ type:'period' });
+  G.period++; G.gameMs = (G.period - 1) * PL(); saveG(); renderAll();
+}
+function scorersOf(events){
+  const m = new Map();
+  events.filter(e => e.type === 'goal' && e.side === 'home' && e.player).forEach(e => {
+    const k = e.player.n; m.set(k, { p:e.player, g:(m.get(k)?.g || 0) + 1 });
+  });
+  return [...m.values()].sort((a,b) => b.g - a.g || a.p.n - b.p.n);
+}
+function summaryText(m){
+  const d = new Date(m.date).toLocaleDateString('es-ES', { weekday:'long', day:'numeric', month:'long' });
+  let t = `🤾 ${m.home} ${m.hs} - ${m.as} ${m.away}\n📅 ${d}`;
+  const sc = scorersOf(m.events);
+  if (sc.length) t += '\n\nGoles ' + m.home + ':\n' + sc.map(x => `${playerLbl(x.p)}: ${x.g}`).join('\n');
+  return t;
+}
+function finishGame(){
+  if (G.ended) return showSummary(H[0]);
+  if (!confirm('¿Terminar el partido y guardarlo en el historial?')) return;
+  pause(); G.ended = true; G.timeout = null;
+  const m = { id: Date.now().toString(36), date: G.started, home: S.homeName, away: G.awayName, rivalId: G.rivalId,
+    hs: G.home.score, as: G.away.score, events: G.events };
+  H.unshift(m); saveH(); saveG(); renderAll(); buzzer(); showSummary(m);
+}
+async function share(text){
+  try{ if (navigator.share){ await navigator.share({ text }); return; } }catch(e){ return; }
+  try{ await navigator.clipboard.writeText(text); toast('Resultado copiado'); }catch(e){ toast('No se ha podido compartir'); }
+}
+function showSummary(m){
+  if (!m) return;
+  const b = $('#sumBody'); b.innerHTML = '';
+  const pre = document.createElement('div'); pre.className = 'hitem';
+  pre.innerHTML = '<div class="det"></div>'; pre.firstChild.textContent = summaryText(m);
+  const btns = document.createElement('div'); btns.className = 'btns';
+  btns.innerHTML = '<button class="btn red">Compartir</button><button class="btn ghost">Nuevo partido</button>';
+  btns.children[0].onclick = () => share(summaryText(m));
+  btns.children[1].onclick = () => { $('#dlgSum').close(); askNewGame(); };
+  b.append(pre, btns); $('#dlgSum').showModal();
+}
+function askNewGame(){
+  if (!G.ended && (G.events.length || G.gameMs) && !confirm('Se borrará el partido actual sin guardarlo. ¿Seguro?')) return;
+  G = newGame(); saveG(); renderAll(); openRivals();
+}
+
+/* ============ Pintar pantalla ============ */
+function renderTeam(side){
+  const el = document.getElementById(side), t = G[side];
+  const name = teamName(side);
+  el.querySelector('[data-name]').textContent = name + (side === 'away' ? ' ✎' : '');
+  crest(el.querySelector('[data-crest]'), side === 'home' ? S.logo : rival()?.logo, name, side === 'home' ? 'logo.png' : null);
+  el.querySelector('[data-score]').textContent = t.score;
+  el.querySelector('[data-dots]').innerHTML = [0,1,2].map(i => `<i class="${i < t.tm.length ? 'used' : ''}"></i>`).join('');
+}
+function renderExcl(){
+  const t = now();
+  ['home','away'].forEach(side => {
+    const box = document.getElementById(side).querySelector('[data-excls]');
+    const list = G[side].excl.map(x => ({ x, rem: EXCL - (t - x.start) }));
+    const html = list.map(({x, rem}) => `<span class="chip num ${rem <= 10000 ? 'warn' : ''}" data-id="${x.id}">${x.player ? '#'+x.player.n+' ' : ''}⏱ ${fmtDown(rem)}</span>`).join('');
+    if (box.innerHTML !== html) box.innerHTML = html;
+  });
+}
+function renderClock(){
+  const t = now(), done = periodDone(), last = G.period >= S.periods;
+  const time = $('#time'); time.textContent = fmtUp(Math.min(inPeriod(t), PL()));
+  time.classList.toggle('stopped', !running());
+  const [mm, ss] = time.textContent.split(':');
+  const hh = document.querySelector('#home [data-half]'), ah = document.querySelector('#away [data-half]');
+  const L = S.side === 'right' ? ah : hh, Rt = S.side === 'right' ? hh : ah;
+  if (L.textContent !== mm) L.textContent = mm; if (Rt.textContent !== ss) Rt.textContent = ss;
+  $('#colon').classList.toggle('blink', !running() && !G.ended);
+  const bc = $('#btnClock');
+  bc.classList.toggle('hidden', done || G.ended);
+  bc.classList.toggle('pause', running());
+  bc.textContent = running() ? '⏸ PAUSA' : (inPeriod(t) === 0 ? '▶ INICIAR' : '▶ REANUDAR');
+  $('#btnNext').classList.toggle('hidden', !(done && !last) || G.ended);
+  $('#btnEnd').classList.toggle('hidden', !(done && last) && !G.ended);
+  $('#btnEnd').textContent = G.ended ? 'VER RESULTADO' : '✓ TERMINAR PARTIDO';
+  $('#periodLbl').textContent = G.ended ? 'Final' : (S.periods === 1 ? 'Partido' : `${G.period}ª parte`) + (done && !G.ended ? ' · fin' : '');
+}
+function renderTimeout(){
+  const ov = $('#tmov');
+  if (!G.timeout){ ov.classList.add('hidden'); return; }
+  const tm = G.timeout, rem = tm.endsAt - Date.now();
+  ov.classList.remove('hidden'); ov.className = 'tmov ' + (tm.side === 'home' ? 'h' : 'a');
+  $('#tmTeam').textContent = teamName(tm.side);
+  $('#tmTime').textContent = rem > 0 ? Math.ceil(rem/1000) : '¡YA!';
+}
+function renderLog(){ renderLogInto($('#log')); if ($('#dlgLog').open) renderLogInto($('#log2')); }
+function renderLogInto(ul){
+  const ev = G.events.filter(e => e.type !== 'period').slice().reverse();
+  if (!ev.length){ ul.innerHTML = '<li class="empty">Aquí irán apareciendo los goles, tiempos muertos y exclusiones.</li>'; return; }
+  ul.innerHTML = '';
+  ev.forEach(e => {
+    const li = document.createElement('li');
+    const txt = e.type === 'goal' ? '⚽ Gol' : e.type === 'tm' ? '⏸ Tiempo muerto' : "⏱ Exclusión 2'";
+    li.innerHTML = `<span class="lt num"></span><span class="tag ${e.side === 'home' ? 'h' : 'a'}"></span><span class="tx"></span><span class="sc num"></span>`;
+    li.children[0].textContent = `${e.period}ª ${fmtUp(Math.max(0, e.t - (e.period-1)*PL()))}`;
+    li.children[2].textContent = `${txt} ${e.player ? playerLbl(e.player) : (e.side === 'home' ? S.homeName : G.awayName)}`;
+    li.children[3].textContent = e.type === 'goal' ? e.score : '';
+    ul.appendChild(li);
+  });
+}
+function renderAll(){ document.body.classList.toggle('swap', S.side === 'right'); renderTeam('home'); renderTeam('away'); renderClock(); renderExcl(); renderTimeout(); renderLog(); }
+
+/* ============ Bucle ============ */
+setInterval(() => {
+  // fin de parte
+  if (running() && periodDone()){ G.gameMs = G.period * PL(); G.runSince = null; saveG(); buzzer(); renderAll();
+    toast(G.period >= S.periods ? 'Fin del partido' : 'Fin de la parte'); }
+  // exclusiones cumplidas
+  const t = now(); let changed = false;
+  ['home','away'].forEach(side => {
+    G[side].excl = G[side].excl.filter(x => {
+      if (t - x.start >= EXCL){ changed = true; beep(1200,.12,3); vib([100,80,100]);
+        toast(`${teamName(side)}: ${x.player ? playerLbl(x.player) + ' ' : ''}puede volver a entrar`); return false; }
+      return true;
+    });
+  });
+  if (changed){ saveG(); renderTeam('home'); renderTeam('away'); }
+  // tiempo muerto
+  if (G.timeout){ const rem = G.timeout.endsAt - Date.now();
+    if (rem <= 10000 && !G.timeout.warned){ G.timeout.warned = true; beep(1000,.15,2); saveG(); }
+    if (rem <= 0 && !G.timeout.done){ G.timeout.done = true; buzzer(); saveG(); }
+    renderTimeout(); }
+  renderClock(); renderExcl();
+}, 200);
+
+/* ============ Botones del reloj ============ */
+$('#btnClock').onclick = () => running() ? pause() : start();
+$('#btnNext').onclick = nextPeriod;
+$('#btnEnd').onclick = finishGame;
+$('#tmResume').onclick = () => endTimeout(true);
+$('#tmClose').onclick = () => endTimeout(false);
+$('#tmCancel').onclick = () => endTimeout(false, true);
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+
+/* ============ Elegir jugador ============ */
+let pickCb = null;
+function pickPlayer(title, cb){
+  pickCb = cb; $('#pTitle').textContent = title;
+  const g = $('#pGrid'); g.innerHTML = '';
+  S.roster.forEach(p => {
+    const b = document.createElement('button'); b.innerHTML = '<b></b><span></span>';
+    b.children[0].textContent = p.n; b.children[1].textContent = p.name || '';
+    b.onclick = () => { $('#dlgPick').close(); const c = pickCb; pickCb = null; c && c(p); };
+    g.appendChild(b);
+  });
+  $('#dlgPick').showModal();
+}
+$('#pNone').onclick = () => { $('#dlgPick').close(); const c = pickCb; pickCb = null; c && c(null); };
+
+/* ============ Ajustes ============ */
+let tmpLogo;
+function openSettings(){
+  $('#fHome').value = S.homeName; tmpLogo = S.logo;
+  crest($('#fLogoPrev'), tmpLogo, S.homeName, 'logo.png');
+  $('#fMin').value = S.periodMin; $('#fPer').value = String(S.periods);
+  $('#fScorers').checked = S.scorers; $('#fSound').checked = S.sound; $('#fVib').checked = S.vibrate;
+  tmpSide = S.side; markSide();
+  $('#fRoster').value = S.roster.map(p => `${p.n} ${p.name}`.trim()).join('\n');
+  $('#dlgSet').showModal();
+}
+$('#fLogo').onchange = async e => { const f = e.target.files[0]; if (!f) return;
+  try{ tmpLogo = await readLogo(f); crest($('#fLogoPrev'), tmpLogo, $('#fHome').value); }catch(err){ toast('No se pudo leer la imagen'); } e.target.value = ''; };
+$('#fLogoDel').onclick = () => { tmpLogo = null; crest($('#fLogoPrev'), null, $('#fHome').value, 'logo.png'); };
+$('#fSave').onclick = () => {
+  S.homeName = $('#fHome').value.trim() || 'BM Sanse'; S.logo = tmpLogo;
+  S.periodMin = Math.min(60, Math.max(1, parseInt($('#fMin').value) || 25)); S.periods = parseInt($('#fPer').value) || 2;
+  S.scorers = $('#fScorers').checked; S.sound = $('#fSound').checked; S.vibrate = $('#fVib').checked; S.side = tmpSide;
+  S.roster = $('#fRoster').value.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+    const m = l.match(/^#?(\d{1,3})\s*[-.,:]?\s*(.*)$/); return m ? { n:+m[1], name:m[2].trim() } : null;
+  }).filter(Boolean).sort((a,b) => a.n - b.n);
+  if (G.period > S.periods) G.period = S.periods;
+  saveS(); saveG(); renderAll(); $('#dlgSet').close(); toast('Guardado');
+  if (firstRunPending){ firstRunPending = false; openRivals(); }
+};
+let tmpSide = 'left';
+function markSide(){ document.querySelectorAll('#fSide button').forEach(b => b.classList.toggle('on', b.dataset.side === tmpSide)); }
+$('#fSide').onclick = e => { const b = e.target.closest('[data-side]'); if (b){ tmpSide = b.dataset.side; markSide(); } };
+$('#fNew').onclick = () => { $('#dlgSet').close(); askNewGame(); };
+$('#fFinish').onclick = () => { $('#dlgSet').close(); finishGame(); };
+$('#btnSet').onclick = openSettings;
+
+/* ============ Rivales guardados ============ */
+function openRivals(){
+  const box = $('#rList'); box.innerHTML = '';
+  if (!R.length) box.innerHTML = '<p class="hint" style="margin:0">Aún no hay rivales guardados. Añade el primero y la próxima vez solo tendrás que tocarlo.</p>';
+  R.slice().sort((a,b) => a.name.localeCompare(b.name, 'es')).forEach(r => {
+    const it = document.createElement('div'); it.className = 'ritem' + (r.id === G.rivalId ? ' sel' : '');
+    it.innerHTML = '<div class="crest"></div><button class="rn"></button><button class="ed">Editar</button>';
+    crest(it.children[0], r.logo, r.name); it.children[1].textContent = r.name;
+    it.children[0].onclick = it.children[1].onclick = () => chooseRival(r);
+    it.children[2].onclick = () => editRival(r);
+    box.appendChild(it);
+  });
+  $('#dlgRiv').showModal();
+}
+function chooseRival(r){
+  G.rivalId = r.id; G.awayName = r.name; saveG(); renderAll();
+  $('#dlgRiv').close(); toast(`Rival: ${r.name}`);
+}
+let editing = null, reLogo = null;
+function editRival(r){
+  editing = r || null; reLogo = r ? r.logo : null;
+  $('#reTitle').textContent = r ? 'Editar rival' : 'Nuevo rival';
+  $('#reName').value = r ? r.name : '';
+  $('#reDel').classList.toggle('hidden', !r);
+  crest($('#reLogoPrev'), reLogo, r ? r.name : '?');
+  $('#dlgRivEdit').showModal();
+}
+$('#rAdd').onclick = () => editRival(null);
+$('#reLogo').onchange = async e => { const f = e.target.files[0]; if (!f) return;
+  try{ reLogo = await readLogo(f); crest($('#reLogoPrev'), reLogo, $('#reName').value); }catch(err){ toast('No se pudo leer la imagen'); } e.target.value = ''; };
+$('#reLogoDel').onclick = () => { reLogo = null; crest($('#reLogoPrev'), null, $('#reName').value || '?'); };
+$('#reSave').onclick = () => {
+  const name = $('#reName').value.trim(); if (!name) return toast('Ponle un nombre');
+  let r = editing;
+  if (r){ r.name = name; r.logo = reLogo; if (G.rivalId === r.id) G.awayName = name; }
+  else { r = { id: Date.now().toString(36), name, logo: reLogo }; R.push(r); }
+  saveR(); $('#dlgRivEdit').close(); chooseRival(r);
+};
+$('#reDel').onclick = () => {
+  if (!editing || !confirm(`¿Borrar ${editing.name} de tus rivales?`)) return;
+  R = R.filter(x => x.id !== editing.id); saveR(); $('#dlgRivEdit').close(); openRivals(); renderAll();
+};
+
+/* ============ Historial ============ */
+function openHistory(){
+  const box = $('#hList'); box.innerHTML = '';
+  if (!H.length) box.innerHTML = '<p class="hint" style="margin:0">Cuando termines un partido aparecerá aquí.</p>';
+  H.forEach(m => {
+    const it = document.createElement('div'); it.className = 'hitem';
+    const d = new Date(m.date).toLocaleDateString('es-ES', { day:'numeric', month:'short', year:'numeric' });
+    it.innerHTML = `<div class="hd"></div><div class="hr"><span class="nm"></span><span class="s num"></span></div><div class="det"></div>
+      <div class="btns"><button class="btn ghost">Compartir</button><button class="btn ghost">Borrar</button></div>`;
+    it.querySelector('.hd').textContent = d;
+    it.querySelector('.nm').textContent = `${m.home} – ${m.away}`;
+    it.querySelector('.s').textContent = `${m.hs} - ${m.as}`;
+    const sc = scorersOf(m.events);
+    it.querySelector('.det').textContent = sc.length ? 'Goles: ' + sc.map(x => `${playerLbl(x.p)} (${x.g})`).join(', ') : '';
+    const [bs, bd] = it.querySelectorAll('.btn');
+    bs.onclick = () => share(summaryText(m));
+    bd.onclick = () => { if (confirm('¿Borrar este partido del historial?')){ H = H.filter(x => x.id !== m.id); saveH(); openHistory(); } };
+    box.appendChild(it);
+  });
+  if (!$('#dlgHist').open) $('#dlgHist').showModal();
+}
+$('#btnHist').onclick = openHistory;
+$('#btnLog').onclick = () => { renderLogInto($('#log2')); $('#dlgLog').showModal(); };
+// En la app instalada (Android) intenta fijar el horizontal
+document.addEventListener('pointerdown', () => { try{ screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); }catch(e){} }, { once:true });
+
+/* ============ Arranque ============ */
+let firstRunPending = firstRun;
+renderAll();
+if (G.runSince !== null) keepAwake();
+if (firstRun) setTimeout(() => { openSettings(); toast('¡Bienvenido! Pon el nombre y el logo del club'); }, 300);
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
