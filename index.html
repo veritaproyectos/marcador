@@ -33,6 +33,10 @@ input,textarea,select{font:inherit;-webkit-user-select:text;user-select:text}
   display:grid;place-items:center}
 .iconbtn svg{width:22px;height:22px}
 .top .tl{display:flex;gap:8px;flex:1}
+.instbtn{display:inline-flex;align-items:center;gap:6px;background:#fff;color:var(--red);border-radius:12px;padding:0 14px;height:42px;
+  font-weight:800;font-size:15px;margin-right:8px}
+.instbtn svg{width:20px;height:20px}
+@media (orientation:landscape){ .instbtn{height:36px;border-radius:10px} }
 .top .tr{display:flex;flex:1;justify-content:flex-end}
 
 /* Tablero */
@@ -242,6 +246,10 @@ label.f textarea{min-height:120px;resize:vertical}
   </div>
   <div class="period" id="periodLbl">1ª parte</div>
   <div class="tr">
+  <button class="instbtn hidden" id="btnInstall">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+    Instalar
+  </button>
   <button class="iconbtn hidden" id="btnFull" aria-label="Pantalla completa" style="margin-right:8px">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
   </button>
@@ -349,6 +357,19 @@ label.f textarea{min-height:120px;resize:vertical}
 <dialog id="dlgLog">
   <div class="dlg-h"><span>Jugadas</span><button data-close autofocus>Cerrar</button></div>
   <div class="dlg-b log" style="margin:0;border:0"><ul id="log2"></ul></div>
+</dialog>
+
+<!-- Instalar en iPhone -->
+<dialog id="dlgIos">
+  <div class="dlg-h"><span>Instalar en iPhone</span><button data-close autofocus>Cerrar</button></div>
+  <div class="dlg-b">
+    <p style="margin:0;font-size:17px;line-height:1.5">
+      1. Toca el botón <b>Compartir</b> de Safari (el cuadrado con la flecha hacia arriba).<br>
+      2. Baja y elige <b>Añadir a pantalla de inicio</b>.<br>
+      3. Pulsa <b>Añadir</b>. Ábrela siempre desde ese icono.
+    </p>
+    <p class="hint" style="margin:0">Tiene que ser desde Safari: desde Chrome o WhatsApp el iPhone no la instala como app.</p>
+  </div>
 </dialog>
 
 <!-- Historial -->
@@ -803,6 +824,19 @@ function openHistory(){
 }
 $('#btnHist').onclick = openHistory;
 $('#btnLog').onclick = () => { renderLogInto($('#log2')); $('#dlgLog').showModal(); };
+/* ============ Instalar como app ============ */
+const installed = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; updInstall(); });
+window.addEventListener('appinstalled', () => { installEvt = null; updInstall(); toast('App instalada. Ábrela desde su icono'); });
+function updInstall(){ $('#btnInstall').classList.toggle('hidden', installed() || !(installEvt || isIOS)); }
+$('#btnInstall').onclick = async () => {
+  if (installEvt){ installEvt.prompt(); try{ await installEvt.userChoice; }catch(e){} installEvt = null; updInstall(); }
+  else if (isIOS) $('#dlgIos').showModal();
+};
+updInstall();
+
 /* ============ Pantalla completa ============ */
 const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement) ||
   matchMedia('(display-mode: fullscreen)').matches;
