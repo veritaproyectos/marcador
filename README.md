@@ -20,7 +20,7 @@ Funciona sin conexión y se instala como una app más desde el navegador.
 1. Crea una cuenta en [github.com](https://github.com) si no la tienes.
 2. Pulsa **New repository**, ponle un nombre (por ejemplo `marcador-balonmano`), márcalo como **Public** y créalo.
 3. En el repositorio, pulsa **Add file → Upload files** y arrastra **todo el contenido** de esta carpeta
-   (`index.html`, `manifest.json`, `sw.js`, `README.md` y la carpeta `icons`). Pulsa **Commit changes**.
+   (`index.html`, `manifest.json`, `sw.js`, `logo.png`, `README.md` y los tres iconos `.png`). Pulsa **Commit changes**.
 4. Ve a **Settings → Pages**. En *Branch* elige `main` y carpeta `/ (root)`, y pulsa **Save**.
 5. En un par de minutos tendrás la app en `https://TU-USUARIO.github.io/marcador-balonmano/`.
 
@@ -33,7 +33,7 @@ Funciona sin conexión y se instala como una app más desde el navegador.
 
 - **Logo del club:** desde la propia app (⚙️ Ajustes → Cambiar logo). Si prefieres que venga de serie para
   todos los que instalen la app, sube una imagen llamada `logo.png` a la raíz del repositorio.
-- **Icono de la app:** sustituye los archivos de `icons/` por el escudo del club con los mismos nombres y tamaños
+- **Icono de la app:** sustituye los archivos `icon-192.png`, `icon-512.png` y `apple-touch-icon.png` por el escudo del club con los mismos nombres y tamaños
   (192×192, 512×512 y 180×180 píxeles).
 - Los rivales, la plantilla y el historial se guardan **en cada móvil**, no en GitHub.
 

@@ -1,13 +1,13 @@
 // Guarda la app en el móvil para que funcione sin conexión en el pabellón.
 // Si cambias algún archivo, sube el número de versión para que los móviles se actualicen.
-const CACHE = 'marcador-v5';
-const FILES = ['./', 'index.html', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+const CACHE = 'marcador-v15';
+const FILES = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(async c => {
-    await c.addAll(FILES);
-    try { await c.add('logo.png'); } catch (err) { /* sin logo.png: no pasa nada */ }
-  }));
+  // Guarda cada archivo por separado: si alguno falta en GitHub, la app se instala igual
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(
+    FILES.concat('logo.png').map(f => c.add(f).catch(() => {}))
+  )));
   self.skipWaiting();
 });
 
