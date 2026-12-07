@@ -248,6 +248,17 @@ label.f textarea{min-height:120px;resize:vertical}
 .grid button{background:var(--red-soft);color:var(--red-dark);border-radius:14px;padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:2px}
 .grid b{font-size:24px} .grid span{font-size:12px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
+/* Exclusiones acumuladas */
+.grid button{position:relative}
+.grid button:disabled{opacity:.4}
+.grid .exn{position:absolute;top:-6px;right:-6px;font-style:normal;font-size:11px;font-weight:900;background:var(--ink);color:#fff;border-radius:999px;padding:2px 6px}
+.grid .exn.hot{background:#E08A00}
+#dlgDQ .dq{background:#D7141A;color:#fff;text-align:center;padding:22px 16px 18px;display:flex;flex-direction:column;align-items:center;gap:8px}
+#dlgDQ .card{width:64px;height:88px;border-radius:8px;background:#E3001B;box-shadow:0 0 0 4px #fff,0 8px 20px rgba(0,0,0,.35);transform:rotate(-8deg);margin-bottom:6px}
+#dlgDQ .t1{font-size:26px;font-weight:900;letter-spacing:.08em}
+#dlgDQ .t2{font-size:22px;font-weight:800}
+#dlgDQ .t3{font-size:15px;opacity:.95;max-width:420px}
+
 /* Rivales */
 .rlist{display:flex;flex-direction:column;gap:8px}
 .ritem{display:flex;align-items:center;gap:12px;border:1.5px solid var(--line);border-radius:14px;padding:8px 10px;background:#fff}
@@ -328,8 +339,8 @@ label.f textarea{min-height:120px;resize:vertical}
 .cpick input{width:44px;height:44px;border:0;padding:0;background:none;border-radius:10px;flex:none}
 .cwarn{margin:-6px 0 0;font-size:14px;font-weight:700;color:#9a6700;background:#fff4d6;border-radius:10px;padding:8px 10px}
 /* Último minuto de cada parte: el reloj parpadea */
-@keyframes lastblink{50%{opacity:.2}}
-body.lastmin .half .dg, body.lastmin .time{animation:lastblink 1s ease-in-out infinite}
+@keyframes lastblink{0%,55%{opacity:1}62%,100%{opacity:.18}}
+body.lastmin .half .dg, body.lastmin .time{animation:lastblink 1s linear infinite;animation-delay:var(--lmd,0ms)}
 </style>
 </head>
 <body>
@@ -455,6 +466,15 @@ body.lastmin .half .dg, body.lastmin .time{animation:lastblink 1s ease-in-out in
     <p class="hint">El logo puede ser una foto o una captura. Se guarda en el móvil. También puedes cambiarlo tocando el escudo en el marcador.</p>
     <div class="btns"><button class="btn red" id="reSave">Guardar y elegir</button></div>
     <button class="btn ghost hidden" id="reDel">Borrar este rival</button>
+  </div>
+</dialog>
+
+<!-- Descalificación -->
+<dialog id="dlgDQ">
+  <div class="dq"><div class="card"></div>
+    <div class="t1">DESCALIFICACIÓN</div><div class="t2" id="dqName"></div>
+    <div class="t3">3ª exclusión de 2 minutos: no puede volver a jugar este partido. Cuando acabe la exclusión, puede entrar otro jugador.</div>
+    <button class="btn" style="background:#fff;color:#D7141A;margin-top:6px;min-width:180px" data-close autofocus>Entendido</button>
   </div>
 </dialog>
 
@@ -705,11 +725,17 @@ function exclusion(side){
     const id = Date.now().toString(36);
     G[side].excl.push({ id, start: now(), player: p||null });
     addEvent({ type:'excl', side, player:p||null, id });
-    if (p){ const n = G.events.filter(e => e.type === 'excl' && e.side === side && e.player && e.player.n === p.n).length;
-      if (n >= 3) toast(`${playerLbl(p)}: 3ª exclusión → descalificación`); }
     vib(120); saveG(); renderAll();
+    if (p){ const n = exclCount(side, p);
+      if (n === 2){ beep(900,.18,2); vib([150,80,150]); toast(`⚠️ ${playerLbl(p)}: 2ª exclusión · a la próxima, descalificado`); }
+      if (n >= 3) showDQ(p); }
   };
   useRoster(side) ? pickPlayer('Exclusión de 2 minutos', doIt) : doIt(null);
+}
+function exclCount(side, p){ return G.events.filter(e => e.type === 'excl' && e.side === side && e.player && e.player.n === p.n).length; }
+function showDQ(p){
+  $('#dqName').textContent = playerLbl(p); buzzer(); vib([400,150,400,150,400]);
+  addEvent({ type:'dq', side:'home', player:p }); saveG(); renderLog(); $('#dlgDQ').showModal();
 }
 function save(){
   if (G.ended) return;
@@ -831,7 +857,8 @@ function renderExcl(){
     const box = document.getElementById(side).querySelector('[data-excls]');
     if (G.ended){ const html = side === 'home' ? resultHTML() : ''; if (box.innerHTML !== html) box.innerHTML = html; return; }
     const list = G[side].excl.map(x => ({ x, rem: EXCL - (t - x.start) }));
-    const html = list.map(({x, rem}) => `<span class="chip num ${rem <= 10000 ? 'warn' : ''}" data-id="${x.id}">${x.player ? '#'+x.player.n+' ' : ''}⏱ ${fmtDown(rem)}</span>`).join('');
+    const mark = x => { if (!x.player) return ''; const k = exclCount(side, x.player); return k >= 3 ? '🟥 ' : k === 2 ? '⚠️ ' : ''; };
+    const html = list.map(({x, rem}) => `<span class="chip num ${rem <= 10000 ? 'warn' : ''}" data-id="${x.id}">${mark(x)}${x.player ? '#'+x.player.n+' ' : ''}⏱ ${fmtDown(rem)}</span>`).join('');
     if (box.innerHTML !== html) box.innerHTML = html;
   });
 }
@@ -840,7 +867,9 @@ function renderClock(){
   const time = $('#time');
   const brk = G.brk && done && !last && !G.ended ? G.brk : null, brem = brk ? brk.dur - (Date.now() - brk.start) : 0;
   document.body.classList.toggle('brk', !!brk);
-  document.body.classList.toggle('lastmin', running() && !done && (G.period * PL() - t) <= 60000); document.body.classList.toggle('brkover', !!brk && brem <= 0);
+  const lm = running() && !done && (G.period * PL() - t) <= 60000;
+  if (lm && !document.body.classList.contains('lastmin')) document.body.style.setProperty('--lmd', `-${Math.floor(t % 1000)}ms`);  // alinea el parpadeo con el cambio de segundo
+  document.body.classList.toggle('lastmin', lm); document.body.classList.toggle('brkover', !!brk && brem <= 0);
   $('#brkPill').classList.toggle('hidden', !brk);
   if (brk) $('#brkPill').textContent = brem > 0 ? '☕ DESCANSO' : '☕ FIN DEL DESCANSO';
   time.textContent = brk ? fmtUp(Math.max(0, brem) + 999) : fmtUp(Math.min(inPeriod(t), PL()));
@@ -876,7 +905,7 @@ function renderLogInto(ul){
   ul.innerHTML = '';
   ev.forEach(e => {
     const li = document.createElement('li');
-    const txt = e.type === 'goal' ? '🤾 Gol' : e.type === 'tm' ? '✋ Tiempo muerto' : e.type === 'save' ? '🧤 Parada' : e.type === 'break' ? brkTxt(e) : "⏱️ Exclusión 2'";
+    const txt = e.type === 'goal' ? '🤾 Gol' : e.type === 'tm' ? '✋ Tiempo muerto' : e.type === 'save' ? '🧤 Parada' : e.type === 'break' ? brkTxt(e) : e.type === 'dq' ? '🟥 Descalificación' : "⏱️ Exclusión 2'";
     li.innerHTML = `<span class="lt num"></span><span class="tag ${e.side === 'home' ? 'h' : 'a'}"></span><span class="tx"></span><span class="sc num"></span>`;
     li.children[0].textContent = `${e.period}ª ${fmtUp(Math.max(0, e.t - (e.period-1)*PL()))}`;
     li.children[2].textContent = e.type === 'break' ? txt : `${txt} ${e.player ? playerLbl(e.player) : (e.side === 'home' ? S.homeName : G.awayName)}`;
@@ -924,7 +953,7 @@ setInterval(() => {
     if (rem <= 0 && !G.timeout.done){ G.timeout.done = true; buzzer(); saveG(); }
     renderTimeout(); }
   renderClock(); renderExcl();
-}, 200);
+}, 100);
 
 /* ============ Botones del reloj ============ */
 $('#btnClock').onclick = () => running() ? pause() : start();
@@ -940,9 +969,13 @@ let pickCb = null;
 function pickPlayer(title, cb, list){
   pickCb = cb; $('#pTitle').textContent = title;
   const g = $('#pGrid'); g.innerHTML = '';
+  const isEx = title.startsWith('Exclusión');
   (list || S.roster).forEach(p => {
     const b = document.createElement('button'); b.innerHTML = '<b></b><span></span>';
     b.children[0].textContent = p.n; b.children[1].textContent = p.name || '';
+    if (isEx){ const k = exclCount('home', p);
+      if (k){ const t = document.createElement('em'); t.className = 'exn' + (k >= 2 ? ' hot' : ''); t.textContent = k >= 3 ? '🟥' : "2'×" + k; b.appendChild(t); }
+      if (k >= 3) b.disabled = true; }
     b.onclick = () => { $('#dlgPick').close(); const c = pickCb; pickCb = null; c && c(p); };
     g.appendChild(b);
   });
