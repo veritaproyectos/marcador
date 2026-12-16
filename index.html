@@ -328,6 +328,9 @@ label.f textarea{min-height:120px;resize:vertical}
 .home .crest{border-color:var(--c2)} .away .crest{border-color:var(--c1)} .crest .ini{color:var(--c1)}
 .home .hint{color:var(--c2)} .away .hint{color:var(--c1)}
 .home .btn-small{background:var(--c2);color:var(--c1)} .away .btn-small{background:var(--c1);color:var(--c2)}
+/* TM y 2' más grandes, a escala de la pantalla */
+.row .btn-small{min-height:clamp(44px,calc(22px + 5.6vh),60px);font-size:clamp(16px,calc(8px + 2.2vh),23px)!important;padding:4px!important;border-radius:clamp(12px,2.4vh,18px);display:flex;align-items:center;justify-content:center;gap:.25em}
+.btn-small .dots{gap:.22em} .btn-small .dots i{width:.38em;height:.38em}
 .home .chip{background:var(--c2);color:var(--c1)} .away .chip{background:var(--c1);color:var(--c2)}
 .home .half{color:var(--c2)!important} .away .half{color:var(--c1)!important}
 .home .fab.minus{background:var(--c2);color:var(--c1)} .away .fab.minus{background:var(--c1);color:var(--c2)}
