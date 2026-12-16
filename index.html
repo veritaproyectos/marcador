@@ -273,6 +273,8 @@ label.f textarea{min-height:120px;resize:vertical}
 .pdrop[aria-expanded="true"] .parr{transform:rotate(180deg)}
 #rosList{max-height:38vh;overflow:auto;margin-top:-4px} #rosList .pitem{padding:10px 14px} #rosList .pitem b{font-size:16px}
 #rosGo{width:100%}
+.rtime{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:-4px}
+.rtime label.f{font-size:11px;gap:4px} .rtime label.f select,.rtime label.f input{padding:10px;font-size:16px;font-weight:700;min-width:0}
 .rospick{width:100%;font:inherit;font-size:18px;font-weight:800;color:var(--ink);padding:14px 16px;border:1.5px solid var(--red);border-radius:14px;background:#fff}
 
 /* Rivales */
@@ -435,8 +437,6 @@ body.lastmin .half, body.lastmin .time{color:#111!important}
       </div>
     </div>
     <div class="sep"></div>
-    <label class="f">Minutos por parte<input id="fMin" type="number" inputmode="numeric" min="1" max="60"></label>
-    <label class="f">Minutos de descanso<input id="fBrk" type="number" inputmode="numeric" min="1" max="30"></label>
     <label class="f">Número de partes
       <select id="fPer"><option>1</option><option selected>2</option><option>3</option><option>4</option></select>
     </label>
@@ -448,6 +448,10 @@ body.lastmin .half, body.lastmin .time{color:#111!important}
       <button type="button" class="btn ghost sm" id="fRosterNew">+ Nueva</button>
       <button type="button" class="btn ghost sm" id="fRosterRen" aria-label="Cambiar nombre">✎</button>
       <button type="button" class="btn ghost sm" id="fRosterDel" aria-label="Borrar plantilla">🗑</button>
+    </div>
+    <div class="rtime">
+      <label class="f">Min. por parte<input id="fMin" type="number" inputmode="numeric" min="1" max="60"></label>
+      <label class="f">Descanso<input id="fBrk" type="number" inputmode="numeric" min="1" max="30"></label>
     </div>
     <textarea id="fRoster" class="rtext" placeholder="7 Iñaki&#10;10 Mario&#10;1 Pedro P"></textarea>
     <p class="hint">Una línea por jugador: dorsal y nombre. Pon una <b>P</b> al final en los porteros (ej.: 1 Pedro P).</p>
@@ -577,6 +581,13 @@ let R = store.get('mb-rivals', []);          // rivales guardados [{id,name,logo
 let H = store.get('mb-history', []);
 // Plantillas: varias listas de jugadores; S.roster es siempre la que está en uso
 if (!Array.isArray(S.rosters) || !S.rosters.length){ S.rosters = [{ id:'p1', name:'Mi equipo', players: S.roster || [] }]; S.rosterId = 'p1'; }
+const CATS = [['alevin','Alevín',20,10],['infantil','Infantil',25,10],['cadete','Cadete',30,10],['juvenil','Juvenil',30,10],['senior','Sénior',30,10],['otra','Otra',null,null]];
+const catOf = k => CATS.find(c => c[0] === k) || CATS[CATS.length - 1];
+const guessCat = (name, min) => { const n = (name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const byName = CATS.find(c => c[0] !== 'otra' && n.includes(c[0])); if (byName) return byName[0];
+  return min === 20 ? 'alevin' : min === 25 ? 'infantil' : 'otra'; };
+function fixRos(r){ if (!r.min){ r.min = S.periodMin || 25; r.brk = S.breakMin || 10; } if (!r.cat) r.cat = guessCat(r.name, r.min); return r; }
+S.rosters.forEach(fixRos);
 const activeRos = () => S.rosters.find(r => r.id === S.rosterId) || S.rosters[0];
 S.roster = activeRos().players;         // partidos terminados
 let G = store.get('mb-game', null) || newGame();
@@ -1022,7 +1033,7 @@ let tmpLogo;
 function openSettings(){
   $('#fHome').value = S.homeName; tmpLogo = S.logo;
   crest($('#fLogoPrev'), tmpLogo, S.homeName, ESCUDO);
-  $('#fMin').value = S.periodMin; $('#fPer').value = String(S.periods); $('#fBrk').value = S.breakMin;
+  $('#fPer').value = String(S.periods);
   $('#fScorers').checked = S.scorers; $('#fSound').checked = S.sound; $('#fVib').checked = S.vibrate;
   tmpSide = S.side; markSide(); drawPal(); $('#fColBox').open = false;
   fillRosterUI();
@@ -1036,8 +1047,7 @@ $('#fLogo').onclick = changeHomeLogo;
 $('#fLogoDel').onclick = () => { S.logo = tmpLogo = null; saveS(); renderAll(); crest($('#fLogoPrev'), null, S.homeName, ESCUDO); toast('Vuelve el escudo de serie'); };
 $('#fSave').onclick = () => {
   S.homeName = $('#fHome').value.trim() || 'BM Sanse'; S.logo = tmpLogo;
-  S.periodMin = Math.min(60, Math.max(1, parseInt($('#fMin').value) || 25)); S.periods = parseInt($('#fPer').value) || 2;
-  S.breakMin = Math.min(30, Math.max(1, parseInt($('#fBrk').value) || 10));
+  S.periods = parseInt($('#fPer').value) || 2;
   S.scorers = $('#fScorers').checked; S.sound = $('#fSound').checked; S.vibrate = $('#fVib').checked; S.side = tmpSide;
   commitRosterText();
   if (G.period > S.periods) G.period = S.periods;
@@ -1057,16 +1067,21 @@ function fillRosterUI(){
   const sel = $('#fRosterSel'); sel.innerHTML = '';
   S.rosters.forEach(r => { const o = document.createElement('option'); o.value = r.id; o.textContent = `${r.name} (${r.players.length})`; sel.appendChild(o); });
   sel.value = activeRos().id; $('#fRoster').value = rosterText(activeRos().players);
+  $('#fMin').value = activeRos().min; $('#fBrk').value = activeRos().brk;
   $('#fRosterDel').disabled = S.rosters.length < 2;
 }
-function commitRosterText(){ const r = activeRos(); r.players = parseRoster($('#fRoster').value); S.roster = r.players; }
-function useRosterId(id){ S.rosterId = id; S.roster = activeRos().players; saveS(); renderAll(); }
+function commitRosterText(){ const r = activeRos(); r.players = parseRoster($('#fRoster').value); S.roster = r.players;
+  r.min = Math.min(60, Math.max(1, parseInt($('#fMin').value) || r.min)); r.brk = Math.min(30, Math.max(1, parseInt($('#fBrk').value) || r.brk));
+  S.periodMin = r.min; S.breakMin = r.brk; }
+
+function useRosterId(id){ S.rosterId = id; const r = activeRos(); S.roster = r.players; S.periodMin = r.min; S.breakMin = r.brk; saveS(); renderAll(); }
 $('#fRoster').oninput = () => { const o = $('#fRosterSel').selectedOptions[0]; if (o) o.textContent = `${activeRos().name} (${parseRoster($('#fRoster').value).length})`; };
 $('#fRosterSel').onchange = e => { commitRosterText(); useRosterId(e.target.value); fillRosterUI(); toast(`Plantilla: ${activeRos().name}`); };
 $('#fRosterNew').onclick = () => {
   const name = (prompt('Nombre de la nueva plantilla (ej.: Cadete)') || '').trim(); if (!name) return;
   commitRosterText(); const id = 'p' + Date.now().toString(36);
-  S.rosters.push({ id, name, players: [] }); useRosterId(id); fillRosterUI(); $('#fRoster').focus();
+  const cat = guessCat(name, 0), c = catOf(cat);
+  S.rosters.push({ id, name, players: [], cat, min: c[2] || activeRos().min, brk: c[3] || activeRos().brk }); useRosterId(id); fillRosterUI(); $('#fRoster').focus();
 };
 $('#fRosterRen').onclick = () => {
   const r = activeRos(), name = (prompt('Nuevo nombre de la plantilla', r.name) || '').trim(); if (!name) return;
@@ -1080,7 +1095,7 @@ function openRosterPick(){
   const sel = $('#rosSel'); sel.innerHTML = '';
   S.rosters.forEach(r => sel.add(new Option(`${r.name}  ·  ${r.players.length} jugador${r.players.length === 1 ? '' : 'es'}`, r.id)));
   sel.value = S.rosterId;
-  const paint = () => { $('#rosGo').textContent = `▶ Jugar con ${S.rosters.find(r => r.id === sel.value).name}`; };
+  const paint = () => { const r = S.rosters.find(r => r.id === sel.value); $('#rosGo').textContent = `▶ Jugar con ${r.name}`; };
   sel.onchange = paint;
   $('#rosGo').onclick = () => { useRosterId(sel.value); $('#dlgRos').close(); toast(`Plantilla: ${activeRos().name}`); };
   paint();
