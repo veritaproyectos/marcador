@@ -454,7 +454,7 @@ body.lastmin .half, body.lastmin .time{color:#111!important}
       <label class="f">Descanso<input id="fBrk" type="number" inputmode="numeric" min="1" max="30"></label>
     </div>
     <textarea id="fRoster" class="rtext" placeholder="7 Iñaki&#10;10 Mario&#10;1 Pedro P"></textarea>
-    <p class="hint">Una línea por jugador: dorsal y nombre. Pon una <b>P</b> al final en los porteros (ej.: 1 Pedro P).</p>
+    <p class="hint">Una línea por jugador: el nombre, con el dorsal delante si quieres (ej.: 7 Iñaki). Pon una <b>P</b> al final en los porteros (ej.: 1 Pedro P).</p>
     <div class="sep"></div>
     <label class="check"><input type="checkbox" id="fSound"> Pitidos (fin de parte, exclusiones, tiempo muerto)</label>
     <label class="check"><input type="checkbox" id="fVib"> Vibración</label>
@@ -729,7 +729,9 @@ function teamHTML(side){
 
 function addEvent(ev){ G.events.push(Object.assign({ t: now(), period: G.period, score: `${G.home.score}-${G.away.score}` }, ev)); }
 const teamName = side => side === 'home' ? S.homeName : G.awayName;
-const playerLbl = p => p ? `#${p.n}${p.name ? ' ' + p.name : ''}` : '';
+const pk = p => p.n != null ? 'n' + p.n : 'x' + (p.name || '');  // identifica al jugador (dorsal, o nombre si no tiene)
+const pnum = p => p.n != null ? p.n : 999;
+const playerLbl = p => p ? (p.n != null ? `#${p.n}${p.name ? ' ' + p.name : ''}` : (p.name || '')) : '';
 const useRoster = side => side === 'home' && S.scorers && S.roster.length;
 
 function goal(side){
@@ -776,7 +778,7 @@ function exclusion(side){
   };
   useRoster(side) ? pickPlayer('Exclusión de 2 minutos', doIt) : doIt(null);
 }
-function exclCount(side, p){ return G.events.filter(e => e.type === 'excl' && e.side === side && e.player && e.player.n === p.n).length; }
+function exclCount(side, p){ return G.events.filter(e => e.type === 'excl' && e.side === side && e.player && pk(e.player) === pk(p)).length; }
 function showDQ(p){
   $('#dqName').textContent = playerLbl(p); buzzer(); vib([400,150,400,150,400]);
   addEvent({ type:'dq', side:'home', player:p }); saveG(); renderLog(); $('#dlgDQ').showModal();
@@ -813,13 +815,13 @@ function nextPeriod(){
 function scorersOf(events){
   const m = new Map();
   events.filter(e => e.type === 'goal' && e.side === 'home' && e.player).forEach(e => {
-    const k = e.player.n; m.set(k, { p:e.player, g:(m.get(k)?.g || 0) + 1 });
+    const k = pk(e.player); m.set(k, { p:e.player, g:(m.get(k)?.g || 0) + 1 });
   });
-  return [...m.values()].sort((a,b) => b.g - a.g || a.p.n - b.p.n);
+  return [...m.values()].sort((a,b) => b.g - a.g || pnum(a.p) - pnum(b.p));
 }
 // Hombre del partido: 2 puntos por gol, 1 por parada, −1 por exclusión
 function manOfMatch(m){
-  const t = new Map(), get = p => { const k = p.n; if (!t.has(k)) t.set(k, { p, g:0, s:0, ex:0 }); return t.get(k); };
+  const t = new Map(), get = p => { const k = pk(p); if (!t.has(k)) t.set(k, { p, g:0, s:0, ex:0 }); return t.get(k); };
   m.events.forEach(e => {
     if (e.side !== 'home' || !e.player) return;
     if (e.type === 'goal') get(e.player).g++; else if (e.type === 'save') get(e.player).s++; else if (e.type === 'excl') get(e.player).ex++;
@@ -830,7 +832,7 @@ function manOfMatch(m){
 function savesOf(m){
   const sv = m.events.filter(e => e.type === 'save');
   const shots = sv.length + m.as, pct = shots ? Math.round(sv.length * 100 / shots) : 0;
-  const per = new Map(); sv.filter(e => e.player).forEach(e => { const k = e.player.n; per.set(k, { p:e.player, s:(per.get(k)?.s || 0) + 1 }); });
+  const per = new Map(); sv.filter(e => e.player).forEach(e => { const k = pk(e.player); per.set(k, { p:e.player, s:(per.get(k)?.s || 0) + 1 }); });
   return { n:sv.length, pct, per:[...per.values()].sort((a,b) => b.s - a.s) };
 }
 function summaryText(m){
@@ -839,7 +841,7 @@ function summaryText(m){
   const mom = manOfMatch(m), sv = savesOf(m), sc = scorersOf(m.events);
   if (mom){
     const bits = []; if (mom.g) bits.push(`${mom.g} gol${mom.g === 1 ? '' : 'es'}`);
-    if (mom.s) bits.push(`${mom.s} parada${mom.s === 1 ? '' : 's'}` + (mom.p.gk && savesOf(m).per.length === 1 ? ` (${savesOf({ ...m, events:m.events.filter(e => e.type !== 'save' || (e.player && e.player.n === mom.p.n)) }).pct} %)` : ''));
+    if (mom.s) bits.push(`${mom.s} parada${mom.s === 1 ? '' : 's'}` + (mom.p.gk && savesOf(m).per.length === 1 ? ` (${savesOf({ ...m, events:m.events.filter(e => e.type !== 'save' || (e.player && pk(e.player) === pk(mom.p))) }).pct} %)` : ''));
     t += `\n🏅 Hombre del partido: ${playerLbl(mom.p)}, ${bits.join(' y ')}`;
   }
   if (sv.n){
@@ -903,7 +905,7 @@ function renderExcl(){
     if (G.ended){ const html = side === 'home' ? resultHTML() : ''; if (box.innerHTML !== html) box.innerHTML = html; return; }
     const list = G[side].excl.map(x => ({ x, rem: EXCL - (t - x.start) }));
     const mark = x => { if (!x.player) return ''; const k = exclCount(side, x.player); return k >= 3 ? '🟥 ' : k === 2 ? '⚠️ ' : ''; };
-    const html = list.map(({x, rem}) => `<span class="chip num ${rem <= 10000 ? 'warn' : ''}" data-id="${x.id}">${mark(x)}${x.player ? '#'+x.player.n+' ' : ''}⏱ ${fmtDown(rem)}</span>`).join('');
+    const html = list.map(({x, rem}) => `<span class="chip num ${rem <= 10000 ? 'warn' : ''}" data-id="${x.id}">${mark(x)}${x.player ? (x.player.n != null ? '#' + x.player.n : x.player.name) + ' ' : ''}⏱ ${fmtDown(rem)}</span>`).join('');
     if (box.innerHTML !== html) box.innerHTML = html;
   });
 }
@@ -1017,7 +1019,7 @@ function pickPlayer(title, cb, list){
   const isEx = title.startsWith('Exclusión');
   (list || S.roster).forEach(p => {
     const b = document.createElement('button'); b.innerHTML = '<b></b><span></span>';
-    b.children[0].textContent = p.n; b.children[1].textContent = p.name || '';
+    b.children[0].textContent = p.n != null ? p.n : (p.name || '?').charAt(0).toUpperCase(); b.children[1].textContent = p.name || '';
     if (isEx){ const k = exclCount('home', p);
       if (k){ const t = document.createElement('em'); t.className = 'exn' + (k >= 2 ? ' hot' : ''); t.textContent = k >= 3 ? '🟥' : "2'×" + k; b.appendChild(t); }
       if (k >= 3) b.disabled = true; }
@@ -1056,13 +1058,15 @@ $('#fSave').onclick = () => {
 };
 function parseRoster(text){
   return text.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
-    const m = l.match(/^#?(\d{1,3})\s*[-.,:]?\s*(.*)$/); if (!m) return null;
-    let name = m[2].trim(); const gk = /(^|\s)\(?(p|portero|portera)\)?$/i.test(name);
+    const m = l.match(/^#?(\d{1,3})\s*[-.,:]?\s*(.*)$/);
+    let name = (m ? m[2] : l).trim(); const gk = /(^|\s)\(?(p|portero|portera)\)?$/i.test(name);
     if (gk) name = name.replace(/\s*\(?(p|portero|portera)\)?$/i, '').trim();
-    return gk ? { n:+m[1], name, gk:true } : { n:+m[1], name };
-  }).filter(Boolean).sort((a,b) => a.n - b.n);
+    if (!m && !name) return null;
+    const o = m ? { n:+m[1], name } : { name };
+    if (gk) o.gk = true; return o;
+  }).filter(Boolean).map((p, i) => [p, i]).sort((a, b) => pnum(a[0]) - pnum(b[0]) || a[1] - b[1]).map(x => x[0]);
 }
-const rosterText = list => list.map(p => `${p.n} ${p.name}${p.gk ? ' P' : ''}`.trim()).join('\n');
+const rosterText = list => list.map(p => `${p.n != null ? p.n + ' ' : ''}${p.name}${p.gk ? ' P' : ''}`.trim()).join('\n');
 function fillRosterUI(){
   const sel = $('#fRosterSel'); sel.innerHTML = '';
   S.rosters.forEach(r => { const o = document.createElement('option'); o.value = r.id; o.textContent = `${r.name} (${r.players.length})`; sel.appendChild(o); });
