@@ -86,9 +86,17 @@ body.ended .hint{display:none}
 .home .fab.minus{left:16px}
 .away .fab.minus{left:16px}
 .away .fab.save{right:16px}
+
 body.swap .home .fab.minus{left:auto;right:16px}
 body.swap .away .fab.minus{left:auto;right:16px}
 body.swap .away .fab.save{right:auto;left:16px}
+@media (orientation:landscape){
+  /* −1 y Parada en el borde exterior, a media altura del número; la Parada debajo del −1 */
+  .fab{bottom:auto;top:var(--fab-t,40%)}
+  .fab.save{top:var(--fab-s,calc(var(--fab-t,40%) + 72px))}
+  .away .fab.minus{left:auto;right:16px}
+  body.swap .away .fab.minus{right:auto;left:16px}
+}
 .fab.minus .mi{font-size:24px;font-weight:900;line-height:1}
 .fab.minus .lb{margin-top:0}
 .home .fab.minus{background:#fff;color:var(--red)}
@@ -981,6 +989,14 @@ function renderLogInto(ul){
 }
 function placeFab(){ ['home','away'].forEach(side => {
   const card = document.getElementById(side), first = card.querySelector('.row'); if (!first) return;
+  const sc = card.querySelector('[data-score]');
+  if (sc && matchMedia('(orientation:landscape)').matches){   // centra el −1 con el número
+    const c = card.getBoundingClientRect(), r = sc.getBoundingClientRect(), mid = r.top + r.height / 2 - c.top;
+    const room = first.getBoundingClientRect().top - c.top - 72 - 58 - 8;   // que la Parada no pise los botones de abajo
+    const t = Math.round(Math.min(mid - 29, room)), rowTop = first.getBoundingClientRect().top - c.top;
+    const sv = Math.round(Math.max(t + 58 + 8, ((t + 58) + rowTop) / 2 - 29));   // Parada a mitad entre el −1 y los botones TM/2'
+    card.querySelectorAll('.fab').forEach(f => { f.style.setProperty('--fab-t', t + 'px'); f.style.setProperty('--fab-s', sv + 'px'); });
+  }
   const v = Math.round(card.getBoundingClientRect().bottom - first.getBoundingClientRect().top + 14) + 'px';
   card.querySelectorAll('.fab').forEach(f => f.style.setProperty('--fab-b', v)); }); }
 addEventListener('resize', () => requestAnimationFrame(placeFab));
