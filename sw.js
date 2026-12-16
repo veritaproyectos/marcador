@@ -1,6 +1,6 @@
 // Guarda la app en el móvil para que funcione sin conexión en el pabellón.
 // Si cambias algún archivo, sube el número de versión para que los móviles se actualicen.
-const CACHE = 'marcador-v28';
+const CACHE = 'marcador-v30';
 const FILES = ['./', 'index.html', 'manifest.json', 'mb-icon-192.png', 'mb-icon-512.png', 'mb-apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

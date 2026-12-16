@@ -191,9 +191,9 @@ body.brk.brkover .brkpill{background:var(--ink);color:#fff;animation:blink 1s st
   body.swap #colon{background:linear-gradient(90deg,var(--red) 50%,#fff 50%);-webkit-background-clip:text;background-clip:text}
   #colon.blink{animation:blink 1s steps(2) infinite}
   .time{display:none}
-  .clock{position:absolute;left:calc(50% + (var(--pl) - var(--pr)) / 2);top:calc(20px + var(--hdr));transform:translateX(-50%);width:min(260px,max(20vw,calc(var(--clk) * 2.3)));z-index:3;
+  .clock{position:absolute;left:calc(50% + (var(--pl) - var(--pr)) / 2);top:calc(20px + var(--hdr));transform:translateX(-50%);width:max-content;min-width:min(260px,max(23vw,calc(var(--clk) * 2.3)));z-index:3;
     background:transparent;padding:0;gap:0}
-  .clock .main{background:var(--ink);color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25);padding:10px 8px;font-size:clamp(15px,2.4vw,20px);white-space:nowrap}
+  .clock .main{background:var(--ink);color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25);padding:10px 18px;font-size:clamp(14px,2.3vw,20px);white-space:nowrap}
   .clock .main.pause{background:var(--ink);color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25)}
   .crest{width:min(56px,calc(var(--hdr) * .62));height:min(56px,calc(var(--hdr) * .62));border-width:2px}
   .crest .ini{font-size:15px}
@@ -361,6 +361,22 @@ label.f textarea{min-height:120px;resize:vertical}
 .cwarn{margin:-6px 0 0;font-size:14px;font-weight:700;color:#9a6700;background:#fff4d6;border-radius:10px;padding:8px 10px}
 /* Último minuto de cada parte: el reloj parpadea */
 body.lastmin .half, body.lastmin .time{color:#111!important}
+/* La parte (1ª parte, descanso, final) va bajo el botón del reloj */
+.clock .period{align-self:center;margin-top:8px;padding:3px 12px;border-radius:99px;background:rgba(255,255,255,.92);color:var(--ink);
+  font-weight:800;font-size:12px;letter-spacing:.12em;text-transform:uppercase;box-shadow:0 2px 8px rgba(0,0,0,.15);white-space:nowrap}
+/* Horizontal: sin barra de arriba; sus botones quedan pequeños y discretos en las esquinas */
+@media (orientation:landscape){
+  .top{position:fixed;top:0;left:0;right:0;z-index:4;background:transparent!important;pointer-events:none;
+    padding:calc(env(safe-area-inset-top) + 12px) calc(var(--prr) + 12px) 0 calc(var(--pll) + 12px)}
+  :root{--pll:max(8px, env(safe-area-inset-left));--prr:max(8px, env(safe-area-inset-right))}
+  .top .iconbtn,.top .instbtn{pointer-events:auto}
+  .top .iconbtn{width:32px;height:32px;border-radius:50%;background:rgba(0,0,0,.22)!important;color:#fff!important;opacity:.8}
+  .top .iconbtn svg{width:17px;height:17px}
+  .top .tl,.top .tr{gap:6px}
+  #btnFull{margin-right:6px!important}
+  .board{height:calc(100vh - env(safe-area-inset-top));padding-top:calc(env(safe-area-inset-top) + 6px)}
+  .clock{display:flex;flex-direction:column}
+}
 </style>
 </head>
 <body>
@@ -374,7 +390,6 @@ body.lastmin .half, body.lastmin .time{color:#111!important}
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
   </button>
   </div>
-  <div class="period" id="periodLbl">1ª parte</div>
   <div class="tr">
   <button class="instbtn hidden" id="btnInstall">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
@@ -398,7 +413,8 @@ body.lastmin .half, body.lastmin .time{color:#111!important}
     <button class="main" id="btnClock">▶ INICIAR</button>
     <div class="brkpill hidden" id="brkPill">☕ DESCANSO</div>
     <button class="main hidden" id="btnNext">SIGUIENTE PARTE ▶</button>
-    <button class="main hidden" id="btnEnd">✓ TERMINAR PARTIDO</button>
+    <button class="main hidden" id="btnEnd">✓ TERMINAR</button>
+    <div class="period" id="periodLbl">1ª parte</div>
   </section>
   <section class="team away" id="away"></section>
 </main>
@@ -935,7 +951,7 @@ function renderClock(){
   bc.textContent = running() ? '⏸ PAUSA' : (inPeriod(t) === 0 ? '▶ INICIAR' : '▶ REANUDAR');
   $('#btnNext').classList.toggle('hidden', !(done && !last) || G.ended);
   $('#btnEnd').classList.toggle('hidden', !(done && last) && !G.ended);
-  $('#btnEnd').textContent = G.ended ? 'VER RESULTADO' : '✓ TERMINAR PARTIDO';
+  $('#btnEnd').textContent = G.ended ? 'VER RESULTADO' : '✓ TERMINAR';
   $("#btnNext").textContent = `▶ ${G.period + 1}ª PARTE`;
   $('#periodLbl').textContent = brk ? 'Descanso' : G.ended ? 'Final' : (S.periods === 1 ? 'Partido' : `${G.period}ª parte`) + (done && !G.ended ? ' · fin' : '');
 }
