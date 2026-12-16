@@ -90,6 +90,10 @@ body.ended .hint{display:none}
 body.swap .home .fab.minus{left:auto;right:16px}
 body.swap .away .fab.minus{left:auto;right:16px}
 body.swap .away .fab.save{right:auto;left:16px}
+/* 2' siempre por el borde exterior y los TM en el centro: 2' · TM | TM · 2' */
+.home [data-act=excl]{order:-1}
+body.swap .home [data-act=excl]{order:0}
+body.swap .away [data-act=excl]{order:-1}
 @media (orientation:landscape){
   /* −1 y Parada en el borde exterior, a media altura del número; la Parada debajo del −1 */
   .fab{bottom:auto;top:var(--fab-t,40%)}
