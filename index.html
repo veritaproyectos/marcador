@@ -259,6 +259,22 @@ label.f textarea{min-height:120px;resize:vertical}
 #dlgDQ .t2{font-size:22px;font-weight:800}
 #dlgDQ .t3{font-size:15px;opacity:.95;max-width:420px}
 
+/* Plantillas */
+.rsel{display:flex;gap:6px;margin-top:-6px}
+.rsel select{flex:1;min-width:0;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;font-size:17px;font-weight:700;background:#fff;color:var(--ink)}
+.btn.sm{padding:10px 12px;font-size:15px}
+.rtext{border:1.5px solid var(--line);border-radius:12px;padding:12px;font-size:17px;min-height:130px;resize:vertical;margin-top:-6px}
+.tname small{font-size:.72em;font-weight:700;opacity:.8}
+.plist{display:flex;flex-direction:column;gap:8px}
+.pitem{display:flex;align-items:center;gap:12px;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;background:#fff;text-align:left;color:var(--ink);width:100%}
+.pitem.on{border-color:var(--red);background:var(--red-soft)}
+.pitem b{flex:1;font-size:18px} .pitem span{color:var(--muted);font-weight:700;font-size:14px}
+.pdrop{border-color:var(--red)} .parr{font-style:normal;font-size:20px;color:var(--red);transition:transform .2s}
+.pdrop[aria-expanded="true"] .parr{transform:rotate(180deg)}
+#rosList{max-height:38vh;overflow:auto;margin-top:-4px} #rosList .pitem{padding:10px 14px} #rosList .pitem b{font-size:16px}
+#rosGo{width:100%}
+.rospick{width:100%;font:inherit;font-size:18px;font-weight:800;color:var(--ink);padding:14px 16px;border:1.5px solid var(--red);border-radius:14px;background:#fff}
+
 /* Rivales */
 .rlist{display:flex;flex-direction:column;gap:8px}
 .ritem{display:flex;align-items:center;gap:12px;border:1.5px solid var(--line);border-radius:14px;padding:8px 10px;background:#fff}
@@ -339,8 +355,7 @@ label.f textarea{min-height:120px;resize:vertical}
 .cpick input{width:44px;height:44px;border:0;padding:0;background:none;border-radius:10px;flex:none}
 .cwarn{margin:-6px 0 0;font-size:14px;font-weight:700;color:#9a6700;background:#fff4d6;border-radius:10px;padding:8px 10px}
 /* Último minuto de cada parte: el reloj parpadea */
-@keyframes lastblink{0%,55%{opacity:1}62%,100%{opacity:.18}}
-body.lastmin .half .dg, body.lastmin .time{animation:lastblink 1s linear infinite;animation-delay:var(--lmd,0ms)}
+body.lastmin .half, body.lastmin .time{color:#111!important}
 </style>
 </head>
 <body>
@@ -427,9 +442,14 @@ body.lastmin .half .dg, body.lastmin .time{animation:lastblink 1s linear infinit
     </label>
     <div class="sep"></div>
     <label class="check"><input type="checkbox" id="fScorers"> Apuntar quién marca y quién es excluido (nuestro equipo)</label>
-    <label class="f">Plantilla
-      <textarea id="fRoster" placeholder="7 Iñaki&#10;10 Mario&#10;1 Pedro P"></textarea>
-    </label>
+    <label class="f">Plantillas</label>
+    <div class="rsel">
+      <select id="fRosterSel" aria-label="Plantilla"></select>
+      <button type="button" class="btn ghost sm" id="fRosterNew">+ Nueva</button>
+      <button type="button" class="btn ghost sm" id="fRosterRen" aria-label="Cambiar nombre">✎</button>
+      <button type="button" class="btn ghost sm" id="fRosterDel" aria-label="Borrar plantilla">🗑</button>
+    </div>
+    <textarea id="fRoster" class="rtext" placeholder="7 Iñaki&#10;10 Mario&#10;1 Pedro P"></textarea>
     <p class="hint">Una línea por jugador: dorsal y nombre. Pon una <b>P</b> al final en los porteros (ej.: 1 Pedro P).</p>
     <div class="sep"></div>
     <label class="check"><input type="checkbox" id="fSound"> Pitidos (fin de parte, exclusiones, tiempo muerto)</label>
@@ -476,6 +496,15 @@ body.lastmin .half .dg, body.lastmin .time{animation:lastblink 1s linear infinit
     <div class="t3">3ª exclusión de 2 minutos: no puede volver a jugar este partido. Cuando acabe la exclusión, puede entrar otro jugador.</div>
     <button class="btn" style="background:#fff;color:#D7141A;margin-top:6px;min-width:180px" data-close autofocus>Entendido</button>
   </div>
+</dialog>
+
+<!-- Elegir plantilla -->
+<dialog id="dlgRos">
+  <div class="dlg-h"><span>¿Con qué plantilla jugáis?</span><button data-close autofocus>Cerrar</button></div>
+  <div class="dlg-b">
+    <select id="rosSel" class="rospick" aria-label="Plantilla"></select>
+    <button type="button" class="btn" id="rosGo"></button>
+    <p class="hint" style="margin:0">Las plantillas se crean y se rellenan en Ajustes.</p></div>
 </dialog>
 
 <!-- Elegir jugador -->
@@ -545,7 +574,11 @@ const DEF = { homeName:'BM Sanse', logo:null, periodMin:25, periods:2, scorers:t
 const firstRun = !localStorage.getItem('mb-settings');
 let S = Object.assign({}, DEF, store.get('mb-settings', {}));
 let R = store.get('mb-rivals', []);          // rivales guardados [{id,name,logo}]
-let H = store.get('mb-history', []);         // partidos terminados
+let H = store.get('mb-history', []);
+// Plantillas: varias listas de jugadores; S.roster es siempre la que está en uso
+if (!Array.isArray(S.rosters) || !S.rosters.length){ S.rosters = [{ id:'p1', name:'Mi equipo', players: S.roster || [] }]; S.rosterId = 'p1'; }
+const activeRos = () => S.rosters.find(r => r.id === S.rosterId) || S.rosters[0];
+S.roster = activeRos().players;         // partidos terminados
 let G = store.get('mb-game', null) || newGame();
 
 function newGame(rival){
@@ -791,7 +824,7 @@ function savesOf(m){
 }
 function summaryText(m){
   const d = new Date(m.date).toLocaleDateString('es-ES', { weekday:'long', day:'numeric', month:'long' });
-  let t = `🤾 ${m.home} ${m.hs} - ${m.as} ${m.away}\n📅 ${d}\n`;
+  let t = `🤾 ${m.home}${m.plantilla ? ' (' + m.plantilla + ')' : ''} ${m.hs} - ${m.as} ${m.away}\n📅 ${d}\n`;
   const mom = manOfMatch(m), sv = savesOf(m), sc = scorersOf(m.events);
   if (mom){
     const bits = []; if (mom.g) bits.push(`${mom.g} gol${mom.g === 1 ? '' : 'es'}`);
@@ -811,7 +844,7 @@ function finishGame(){
   if (G.ended) return showSummary(H[0]);
   if (!confirm('¿Terminar el partido y guardarlo en el historial?')) return;
   pause(); G.ended = true; G.timeout = null; G.home.excl = []; G.away.excl = [];
-  const m = { id: Date.now().toString(36), date: G.started, home: S.homeName, away: G.awayName, rivalId: G.rivalId,
+  const m = { id: Date.now().toString(36), date: G.started, home: S.homeName, away: G.awayName, rivalId: G.rivalId, plantilla: S.rosters.length > 1 ? activeRos().name : null,
     hs: G.home.score, as: G.away.score, events: G.events };
   H.unshift(m); saveH(); saveG(); renderAll(); buzzer(); showSummary(m);
 }
@@ -839,7 +872,8 @@ function askNewGame(){
 function renderTeam(side){
   const el = document.getElementById(side), t = G[side];
   const name = teamName(side);
-  el.querySelector('[data-name]').textContent = name + (side === 'away' ? ' ✎' : '');
+  const nm = el.querySelector('[data-name]'); nm.textContent = name + (side === 'away' ? ' ✎' : '');
+  if (side === 'home' && S.rosters.length > 1){ const sm = document.createElement('small'); sm.textContent = ' · ' + activeRos().name; nm.appendChild(sm); }
   crest(el.querySelector('[data-crest]'), side === 'home' ? S.logo : rival()?.logo, name, side === 'home' ? ESCUDO : null);
   el.querySelector('[data-score]').textContent = t.score;
   const sv = el.querySelector('[data-saves]'); if (sv){ const n = G.events.filter(e => e.type === 'save').length; sv.textContent = n ? String(n) : ''; }
@@ -991,7 +1025,7 @@ function openSettings(){
   $('#fMin').value = S.periodMin; $('#fPer').value = String(S.periods); $('#fBrk').value = S.breakMin;
   $('#fScorers').checked = S.scorers; $('#fSound').checked = S.sound; $('#fVib').checked = S.vibrate;
   tmpSide = S.side; markSide(); drawPal(); $('#fColBox').open = false;
-  $('#fRoster').value = S.roster.map(p => `${p.n} ${p.name}${p.gk ? ' P' : ''}`.trim()).join('\n');
+  fillRosterUI();
   $('#dlgSet').showModal(); $('#dlgSet').scrollTop = 0;
 }
 async function changeHomeLogo(){
@@ -1005,16 +1039,53 @@ $('#fSave').onclick = () => {
   S.periodMin = Math.min(60, Math.max(1, parseInt($('#fMin').value) || 25)); S.periods = parseInt($('#fPer').value) || 2;
   S.breakMin = Math.min(30, Math.max(1, parseInt($('#fBrk').value) || 10));
   S.scorers = $('#fScorers').checked; S.sound = $('#fSound').checked; S.vibrate = $('#fVib').checked; S.side = tmpSide;
-  S.roster = $('#fRoster').value.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+  commitRosterText();
+  if (G.period > S.periods) G.period = S.periods;
+  saveS(); saveG(); renderAll(); $('#dlgSet').close(); toast('Guardado');
+  if (firstRunPending){ firstRunPending = false; openRivals(); }
+};
+function parseRoster(text){
+  return text.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
     const m = l.match(/^#?(\d{1,3})\s*[-.,:]?\s*(.*)$/); if (!m) return null;
     let name = m[2].trim(); const gk = /(^|\s)\(?(p|portero|portera)\)?$/i.test(name);
     if (gk) name = name.replace(/\s*\(?(p|portero|portera)\)?$/i, '').trim();
     return gk ? { n:+m[1], name, gk:true } : { n:+m[1], name };
   }).filter(Boolean).sort((a,b) => a.n - b.n);
-  if (G.period > S.periods) G.period = S.periods;
-  saveS(); saveG(); renderAll(); $('#dlgSet').close(); toast('Guardado');
-  if (firstRunPending){ firstRunPending = false; openRivals(); }
+}
+const rosterText = list => list.map(p => `${p.n} ${p.name}${p.gk ? ' P' : ''}`.trim()).join('\n');
+function fillRosterUI(){
+  const sel = $('#fRosterSel'); sel.innerHTML = '';
+  S.rosters.forEach(r => { const o = document.createElement('option'); o.value = r.id; o.textContent = `${r.name} (${r.players.length})`; sel.appendChild(o); });
+  sel.value = activeRos().id; $('#fRoster').value = rosterText(activeRos().players);
+  $('#fRosterDel').disabled = S.rosters.length < 2;
+}
+function commitRosterText(){ const r = activeRos(); r.players = parseRoster($('#fRoster').value); S.roster = r.players; }
+function useRosterId(id){ S.rosterId = id; S.roster = activeRos().players; saveS(); renderAll(); }
+$('#fRoster').oninput = () => { const o = $('#fRosterSel').selectedOptions[0]; if (o) o.textContent = `${activeRos().name} (${parseRoster($('#fRoster').value).length})`; };
+$('#fRosterSel').onchange = e => { commitRosterText(); useRosterId(e.target.value); fillRosterUI(); toast(`Plantilla: ${activeRos().name}`); };
+$('#fRosterNew').onclick = () => {
+  const name = (prompt('Nombre de la nueva plantilla (ej.: Cadete)') || '').trim(); if (!name) return;
+  commitRosterText(); const id = 'p' + Date.now().toString(36);
+  S.rosters.push({ id, name, players: [] }); useRosterId(id); fillRosterUI(); $('#fRoster').focus();
 };
+$('#fRosterRen').onclick = () => {
+  const r = activeRos(), name = (prompt('Nuevo nombre de la plantilla', r.name) || '').trim(); if (!name) return;
+  r.name = name; saveS(); fillRosterUI(); renderAll();
+};
+$('#fRosterDel').onclick = () => {
+  const r = activeRos(); if (S.rosters.length < 2 || !confirm(`¿Borrar la plantilla "${r.name}"?`)) return;
+  S.rosters = S.rosters.filter(x => x.id !== r.id); useRosterId(S.rosters[0].id); fillRosterUI();
+};
+function openRosterPick(){
+  const sel = $('#rosSel'); sel.innerHTML = '';
+  S.rosters.forEach(r => sel.add(new Option(`${r.name}  ·  ${r.players.length} jugador${r.players.length === 1 ? '' : 'es'}`, r.id)));
+  sel.value = S.rosterId;
+  const paint = () => { $('#rosGo').textContent = `▶ Jugar con ${S.rosters.find(r => r.id === sel.value).name}`; };
+  sel.onchange = paint;
+  $('#rosGo').onclick = () => { useRosterId(sel.value); $('#dlgRos').close(); toast(`Plantilla: ${activeRos().name}`); };
+  paint();
+  $('#dlgRos').showModal();
+}
 let tmpSide = 'left';
 function markSide(){ document.querySelectorAll('#fSide button').forEach(b => b.classList.toggle('on', b.dataset.side === tmpSide)); }
 $('#fSide').onclick = e => { const b = e.target.closest('[data-side]'); if (!b) return;
@@ -1054,6 +1125,7 @@ function openRivals(){
 function chooseRival(r){
   G.rivalId = r.id; G.awayName = r.name; saveG(); renderAll();
   $('#dlgRiv').close(); toast(`Rival: ${r.name}`);
+  if (S.rosters.length > 1 && !G.events.length && !G.gameMs) openRosterPick();
 }
 let editing = null, reLogo = null;
 function editRival(r){
